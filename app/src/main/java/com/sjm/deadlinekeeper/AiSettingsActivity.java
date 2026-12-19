@@ -38,11 +38,10 @@ public class AiSettingsActivity extends AppCompatActivity {
         stateView = findViewById(R.id.ai_state);
 
         RemoteAi.Config c = RemoteAi.load(this);
-        etBase.setText(c.baseUrl);
-        etModel.setText(c.model);
+        // 没配置过就把常用示例直接填进文本框，省得用户猜格式
+        etBase.setText(c.baseUrl.isEmpty() ? RemoteAi.DEFAULT_BASE : c.baseUrl);
+        etModel.setText(c.model.isEmpty() ? RemoteAi.DEFAULT_MODEL : c.model);
         etKey.setText(c.apiKey);
-        etBase.setHint(getString(R.string.ai_field_base) + "\n" + RemoteAi.DEFAULT_BASE);
-        etModel.setHint(getString(R.string.ai_field_model) + "\n" + RemoteAi.DEFAULT_MODEL);
         refreshState();
 
         findViewById(R.id.btn_ai_save).setOnClickListener(v -> {

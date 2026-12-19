@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.chip.ChipGroup;
 import com.sjm.deadlinekeeper.data.SettingsDao;
 import com.sjm.deadlinekeeper.data.TaskDao;
 import com.sjm.deadlinekeeper.model.Conflict;
@@ -36,6 +37,10 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity implements TaskAdapter.Listener {
 
     private static final int REQ_NOTIFY = 100;
+    private static final String HOME_FILTER_ALL = "all";
+    private static final String HOME_FILTER_OVERDUE = "overdue";
+    private static final String HOME_FILTER_TODO = "todo";
+    private static final String HOME_FILTER_DONE = "done";
 
     private TaskDao taskDao;
     private SettingsDao settingsDao;
@@ -46,7 +51,11 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     private TextView conflictBannerText;
     private TextView headerCount;
     private TextView headerHours;
+    private ChipGroup filterChips;
+    private TextView filterEmptyView;
     private String sortMode = TaskDao.SORT_DUE;
+    private String homeFilter = HOME_FILTER_ALL;
+    private int totalTasks = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,6 +75,29 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         emptyView = findViewById(R.id.empty_view);
         conflictBanner = findViewById(R.id.conflict_banner);
         conflictBannerText = findViewById(R.id.conflict_banner_text);
+        filterChips = findViewById(R.id.filter_chips);
+        filterEmptyView = findViewById(R.id.filter_empty);
+
+        homeFilter = settingsDao.get("home_filter", HOME_FILTER_ALL);
+        filterChips.check(filterIdOf(homeFilter));
+        filterChips.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            String next;
+            int checked = group.getCheckedChipId();
+            if (checked == R.id.chip_filter_overdue) {
+                next = HOME_FILTER_OVERDUE;
+            } else if (checked == R.id.chip_filter_todo) {
+                next = HOME_FILTER_TODO;
+            } else if (checked == R.id.chip_filter_done) {
+                next = HOME_FILTER_DONE;
+            } else {
+                next = HOME_FILTER_ALL;
+            }
+            if (!next.equals(homeFilter)) {
+                homeFilter = next;
+                settingsDao.put("home_filter", homeFilter);
+                reload();
+            }
+        });
 
         adapter = new TaskAdapter(this);
         recycler.setLayoutManager(new LinearLayoutManager(this));
@@ -133,12 +165,29 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         });
 
         List<TaskAdapter.Section> sections = new ArrayList<>();
-        sections.add(new TaskAdapter.Section(getString(R.string.section_overdue),
-                getColor(R.color.danger), getString(R.string.section_overdue_hint), overdue));
-        sections.add(new TaskAdapter.Section(getString(R.string.section_todo),
-                getColor(R.color.primary), null, todo));
-        sections.add(new TaskAdapter.Section(getString(R.string.section_done),
-                getColor(R.color.success), null, done));
+        TaskAdapter.Section secOverdue = new TaskAdapter.Section(getString(R.string.section_overdue),
+                getColor(R.color.danger), getString(R.string.section_overdue_hint), overdue);
+        TaskAdapter.Section secTodo = new TaskAdapter.Section(getString(R.string.section_todo),
+                getColor(R.color.primary), null, todo);
+        TaskAdapter.Section secDone = new TaskAdapter.Section(getString(R.string.section_done),
+                getColor(R.color.success), null, done);
+
+        // 顶部筛选条：全部（三段都显示）/ 只看逾期 / 只看待办 / 只看已完成
+        int filterEmptyRes = 0;
+        if (HOME_FILTER_OVERDUE.equals(homeFilter)) {
+            sections.add(secOverdue);
+            filterEmptyRes = R.string.filter_empty_overdue;
+        } else if (HOME_FILTER_TODO.equals(homeFilter)) {
+            sections.add(secTodo);
+            filterEmptyRes = R.string.filter_empty_todo;
+        } else if (HOME_FILTER_DONE.equals(homeFilter)) {
+            sections.add(secDone);
+            filterEmptyRes = R.string.filter_empty_done;
+        } else {
+            sections.add(secOverdue);
+            sections.add(secTodo);
+            sections.add(secDone);
+        }
         adapter.submitSections(sections);
 
         headerCount.setText(getString(R.string.header_count, overdue.size() + todo.size()));
@@ -162,9 +211,30 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
             conflictBannerText.setText(getString(R.string.conflict_banner, conflicts.size(), overlap, stack));
         }
 
+        totalTasks = tasks.size();
         boolean empty = tasks.isEmpty();
+        boolean filterEmpty = !empty && adapter.getTaskCount() == 0;
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
-        recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (filterEmpty) {
+            filterEmptyView.setText(filterEmptyRes);
+            filterEmptyView.setVisibility(View.VISIBLE);
+        } else {
+            filterEmptyView.setVisibility(View.GONE);
+        }
+        recycler.setVisibility(empty || filterEmpty ? View.GONE : View.VISIBLE);
+    }
+
+    private int filterIdOf(String filter) {
+        if (HOME_FILTER_OVERDUE.equals(filter)) {
+            return R.id.chip_filter_overdue;
+        }
+        if (HOME_FILTER_TODO.equals(filter)) {
+            return R.id.chip_filter_todo;
+        }
+        if (HOME_FILTER_DONE.equals(filter)) {
+            return R.id.chip_filter_done;
+        }
+        return R.id.chip_filter_all;
     }
 
     @Override
@@ -186,6 +256,10 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         }
         if (id == R.id.action_stats) {
             startActivity(new Intent(this, StatsActivity.class));
+            return true;
+        }
+        if (id == R.id.action_ai_settings) {
+            startActivity(new Intent(this, AiSettingsActivity.class));
             return true;
         }
         if (id == R.id.action_today) {
@@ -259,7 +333,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     }
 
     private void confirmClear() {
-        if (adapter.getTaskCount() == 0) {
+        if (totalTasks == 0) {
             Toast.makeText(this, R.string.toast_no_data, Toast.LENGTH_SHORT).show();
             return;
         }

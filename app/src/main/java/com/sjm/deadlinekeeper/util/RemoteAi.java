@@ -1,6 +1,9 @@
 package com.sjm.deadlinekeeper.util;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 
 import com.sjm.deadlinekeeper.data.SettingsDao;
 import com.sjm.deadlinekeeper.model.Subtask;
@@ -22,20 +25,24 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * 可选的大模型接入：任何 OpenAI 兼容的 /chat/completions 接口都能用（云端服务或本地 Ollama）。
- * 只在用户填了地址、模型、Key 时才启用；任何异常都抛给调用方，由调用方决定回退到本地规则。
+ * 在线大模型接入：任何 OpenAI 兼容的 /chat/completions 接口都能用（云端服务或自建网关）。
+ * AI 功能必须联网：没有网络时由调用方提示用户手动新建，不再静默降级到本地规则。
+ * 支持文字抽取、图片识别抽取（多模态）和任务拆解三种能力。
  */
 public final class RemoteAi {
 
     public static final String DEFAULT_BASE = "https://api.openai.com/v1";
     public static final String DEFAULT_MODEL = "gpt-4o-mini";
 
-    private static final int CONNECT_TIMEOUT_MS = 8000;
-    private static final int READ_TIMEOUT_MS = 25000;
+    private static final int CONNECT_TIMEOUT_MS = 10000;
+    private static final int READ_TIMEOUT_MS = 30000;
+    private static final int READ_TIMEOUT_IMAGE_MS = 60000;
 
     private static final String KEY_BASE = "ai_base";
     private static final String KEY_MODEL = "ai_model";
@@ -57,7 +64,27 @@ public final class RemoteAi {
     private RemoteAi() {
     }
 
-    // ---------------- 配置读写 ----------------
+    // ---------------- 网络与配置 ----------------
+
+    /** 当前是否有可用的数据网络（WLAN 或移动数据）。 */
+    public static boolean online(Context context) {
+        if (context == null) {
+            return false;
+        }
+        ConnectivityManager cm = (ConnectivityManager) context.getApplicationContext()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) {
+            return false;
+        }
+        Network network = cm.getActiveNetwork();
+        if (network == null) {
+            return false;
+        }
+        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+        return caps != null
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+    }
 
     public static Config load(Context context) {
         SettingsDao dao = new SettingsDao(context);
@@ -84,16 +111,89 @@ public final class RemoteAi {
 
     // ---------------- 三个 AI 能力 ----------------
 
-    /** 从一段群通知里抽取任务草稿。模型返回无法解析时抛异常，调用方回退本地规则。 */
+    /** 从一段文字通知里抽取任务草稿。任何失败都抛异常，由调用方提示用户。 */
     public static List<TaskDraft> extract(Config cfg, String raw) throws Exception {
-        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        String system = "你是「骄猫DDL」的任务抽取助手。用户会给你一段学校群通知，请把其中明确提到的待办任务抽成 JSON 数组，"
-                + "每个元素包含：title（任务名，简短，去掉日期时间）、course（课程或类别，没有就空字符串）、"
-                + "due（截止时间，格式 yyyy-MM-dd HH:mm，没写日期就空字符串）、minutes（预估耗时，整数分钟）、"
-                + "priority（0 低 / 1 中 / 2 高）。当前时间是 " + now + "。只输出 JSON 数组，不要任何解释，没有任务就输出 []。";
-        String content = chat(cfg, system, raw);
+        String content = chat(cfg, buildExtractSystem(), raw, READ_TIMEOUT_MS);
+        return parseDrafts(content);
+    }
+
+    /** 从一张图片（JPEG 的 Base64）里识别文字并抽取任务；extraText 为用户同时粘贴的文字，可为空。 */
+    public static List<TaskDraft> extractFromImage(Config cfg, String base64Jpeg, String extraText) throws Exception {
+        JSONArray parts = new JSONArray();
+        String ask = "请先逐字看清图片里的全部文字（可能是群聊截图、通知截图、纸质通知或黑板板书），"
+                + "再从中抽取待办任务；如果图片里没有待办事项就返回空数组。";
+        if (!isBlank(extraText)) {
+            ask = ask + "\n\n用户补充的文字（一并参考）：\n" + extraText;
+        }
+        parts.put(new JSONObject().put("type", "text").put("text", ask));
+        parts.put(new JSONObject()
+                .put("type", "image_url")
+                .put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + base64Jpeg)));
+        String content = chat(cfg, buildExtractSystem(), parts, READ_TIMEOUT_IMAGE_MS);
+        return parseDrafts(content);
+    }
+
+    /** 把一个大任务拆成 3—6 步可执行的子任务，并给出各自估时。 */
+    public static List<Subtask> breakdown(Config cfg, String title, int totalMinutes) throws Exception {
+        String system = "你是「MUDDL」的任务拆解助手，熟悉大学生做作业、写报告、做课程设计和准备考试的真实过程。"
+                + "请把一个待办任务拆成 3 到 6 个按先后顺序、马上可以动手的子任务，并按任务类型与总估时给每步分配合适的分钟数，"
+                + "各步之和尽量接近总估时，误差不超过 20%。要求：\n"
+                + "1. 子任务具体可执行、以动词开头，例如「通读题目并列出要点」「查三篇相关文献并做摘录」，不要写「准备阶段」这类空话。\n"
+                + "2. 按真实做事顺序排列：先明确要求与收集材料，再动手完成主体，最后检查与提交。\n"
+                + "3. 不要输出与任务无关的步骤，也不要重复。\n"
+                + "只输出 JSON 数组，每个元素形如 {\"title\":\"子任务内容\",\"minutes\":45}，不要任何解释或 Markdown 代码块。";
+        String user = "任务：" + title + "\n总估时：" + totalMinutes + " 分钟";
+        String content = chat(cfg, system, user, READ_TIMEOUT_MS);
         JSONArray arr = parseArray(content);
 
+        List<Subtask> items = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) {
+                continue;
+            }
+            String t = o.optString("title", "").trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            int m = o.optInt("minutes", 0);
+            if (m <= 0) {
+                m = 15;
+            }
+            items.add(new Subtask(t, Math.max(5, Math.min(m, 6000))));
+            if (items.size() >= 8) {
+                break;
+            }
+        }
+        if (items.isEmpty()) {
+            throw new IOException("模型没有返回可用的子任务");
+        }
+        return items;
+    }
+
+    // ---------------- 提示词与结果解析 ----------------
+
+    private static String buildExtractSystem() {
+        LocalDateTime nowLdt = LocalDateTime.now();
+        String week = nowLdt.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.CHINA);
+        String now = nowLdt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        return "你是「MUDDL」的任务抽取助手，擅长从大学课程群通知、作业布置、社团与团务消息里整理待办。\n"
+                + "当前时间：" + now + "（" + week + "）。请据此把「今天、明天、后天、今晚、下周三、这周五、月底」等相对说法换算成具体日期；"
+                + "没写年份时按最近的将来算；只说日期没说时刻按当天 23:59；说「晚上」按 20:00，「中午」按 12:00，「早上」按 08:00。\n"
+                + "把用户给的内容里明确提到的待办事项抽成 JSON 数组，每个元素包含：\n"
+                + "- title：简短动宾短语，去掉序号、日期、时间和语气词，不超过 20 字，例如「高等数学第 9 章习题」；\n"
+                + "- course：课程或组织名（如「高等数学」「大学英语」「数字经济概论」「团委」「班会」），没有就空字符串；\n"
+                + "- due：截止时间，格式 yyyy-MM-dd HH:mm，24 小时制；完全没提时间就空字符串；\n"
+                + "- minutes：预估需要投入的分钟数，按任务类型合理估计：作业 60—120，报告/论文 180—360，复习 90—180，"
+                + "课程设计 300—600，填表/报名 10—30，团务材料 60—120；\n"
+                + "- priority：0 低 / 1 中 / 2 高。考试、48 小时内截止、标注紧急、大作业或报告给 2；例行通知和可选事项给 0；其余给 1。\n"
+                + "规则：一条通知里有多件事要拆成多条；只是提醒、寒暄、已完成的事不要抽；同一件事不要重复；"
+                + "如果内容里出现的是图片，先准确识别图中文字再抽取，不要编造图中没有的信息。\n"
+                + "只输出 JSON 数组，不要任何解释或 Markdown 代码块；没有任务就输出 []。";
+    }
+
+    private static List<TaskDraft> parseDrafts(String content) throws Exception {
+        JSONArray arr = parseArray(content);
         List<TaskDraft> drafts = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
@@ -124,52 +224,18 @@ public final class RemoteAi {
         return drafts;
     }
 
-    /** 把一个大任务拆成 3—5 步子任务，并给出各自估时。 */
-    public static List<Subtask> breakdown(Config cfg, String title, int totalMinutes) throws Exception {
-        String system = "你是「骄猫DDL」的任务拆解助手。请把一个待办任务拆成 3 到 5 个按顺序可执行的子任务，"
-                + "并给每个子任务预估分钟数，总和尽量接近但不明显超过总估时。"
-                + "只输出 JSON 数组，每个元素形如 {\"title\":\"子任务内容\",\"minutes\":45}，不要任何解释。";
-        String user = "任务：" + title + "\n总估时：" + totalMinutes + " 分钟";
-        String content = chat(cfg, system, user);
-        JSONArray arr = parseArray(content);
-
-        List<Subtask> items = new ArrayList<>();
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.optJSONObject(i);
-            if (o == null) {
-                continue;
-            }
-            String t = o.optString("title", "").trim();
-            if (t.isEmpty()) {
-                continue;
-            }
-            int m = o.optInt("minutes", 0);
-            if (m <= 0) {
-                m = 15;
-            }
-            items.add(new Subtask(t, Math.max(5, Math.min(m, 6000))));
-            if (items.size() >= 6) {
-                break;
-            }
-        }
-        if (items.isEmpty()) {
-            throw new IOException("模型没有返回可用的子任务");
-        }
-        return items;
-    }
-
     // ---------------- HTTP 与 JSON ----------------
 
-    private static String chat(Config cfg, String system, String user) throws Exception {
+    private static String chat(Config cfg, String system, Object userContent, int readTimeoutMs) throws Exception {
         JSONObject payload = new JSONObject();
         payload.put("model", cfg.model);
         payload.put("temperature", 0.2);
         JSONArray messages = new JSONArray();
         messages.put(new JSONObject().put("role", "system").put("content", system));
-        messages.put(new JSONObject().put("role", "user").put("content", user));
+        messages.put(new JSONObject().put("role", "user").put("content", userContent));
         payload.put("messages", messages);
 
-        String body = post(cfg, chatUrl(cfg), payload.toString());
+        String body = post(cfg, chatUrl(cfg), payload.toString(), readTimeoutMs);
         JSONObject root = new JSONObject(body);
         JSONArray choices = root.optJSONArray("choices");
         if (choices == null || choices.length() == 0) {
@@ -197,13 +263,13 @@ public final class RemoteAi {
         return base + "/chat/completions";
     }
 
-    private static String post(Config cfg, String url, String json) throws Exception {
+    private static String post(Config cfg, String url, String json, int readTimeoutMs) throws Exception {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setReadTimeout(readTimeoutMs);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Authorization", "Bearer " + cfg.apiKey.trim());

@@ -87,7 +87,7 @@ public final class RemoteAi {
     /** 从一段群通知里抽取任务草稿。模型返回无法解析时抛异常，调用方回退本地规则。 */
     public static List<TaskDraft> extract(Config cfg, String raw) throws Exception {
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        String system = "你是「茂密DDL」的任务抽取助手。用户会给你一段学校群通知，请把其中明确提到的待办任务抽成 JSON 数组，"
+        String system = "你是「骄猫DDL」的任务抽取助手。用户会给你一段学校群通知，请把其中明确提到的待办任务抽成 JSON 数组，"
                 + "每个元素包含：title（任务名，简短，去掉日期时间）、course（课程或类别，没有就空字符串）、"
                 + "due（截止时间，格式 yyyy-MM-dd HH:mm，没写日期就空字符串）、minutes（预估耗时，整数分钟）、"
                 + "priority（0 低 / 1 中 / 2 高）。当前时间是 " + now + "。只输出 JSON 数组，不要任何解释，没有任务就输出 []。";
@@ -126,7 +126,7 @@ public final class RemoteAi {
 
     /** 把一个大任务拆成 3—5 步子任务，并给出各自估时。 */
     public static List<Subtask> breakdown(Config cfg, String title, int totalMinutes) throws Exception {
-        String system = "你是「茂密DDL」的任务拆解助手。请把一个待办任务拆成 3 到 5 个按顺序可执行的子任务，"
+        String system = "你是「骄猫DDL」的任务拆解助手。请把一个待办任务拆成 3 到 5 个按顺序可执行的子任务，"
                 + "并给每个子任务预估分钟数，总和尽量接近但不明显超过总估时。"
                 + "只输出 JSON 数组，每个元素形如 {\"title\":\"子任务内容\",\"minutes\":45}，不要任何解释。";
         String user = "任务：" + title + "\n总估时：" + totalMinutes + " 分钟";

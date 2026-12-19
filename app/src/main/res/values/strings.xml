@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">茂密DDL</string>
+    <string name="app_name">骄猫DDL</string>
 
     <string name="header_count">待完成 %1$d 项</string>
     <string name="header_hours">累计预估 %1$s · 已逾期 %2$d 项</string>
@@ -64,7 +64,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">茂密DDL 0.5.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知自动抽取任务，可选在线大模型）、AI 拆解与估时、首页 AI 建议、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 是主流程的第一入口：点右下角「AI 录入」即可；手动新建在菜单里。不配在线模型时 AI 走本地规则，所有数据保存在本机。</string>
+    <string name="about_message">骄猫DDL 0.5.1\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知自动抽取任务，可选在线大模型）、AI 拆解与估时、首页 AI 建议、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 是主流程的第一入口：点右下角「AI 录入」即可；手动新建在菜单里。不配在线模型时 AI 走本地规则，所有数据保存在本机。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>

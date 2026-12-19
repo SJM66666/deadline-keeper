@@ -62,7 +62,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">茂密DDL 0.3.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测；今日清单；本周负荷；关键词检索（含同义词联想）；本地通知提醒；粘贴一段群通知自动抽取任务；子任务拆解与估时；实际耗时与复盘统计；首次使用引导与示例数据。\n\n所有数据保存在本机，应用不联网，抽取和拆解都在本地规则里完成。</string>
+    <string name="about_message">茂密DDL 0.4.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测；今日清单；本周负荷；关键词检索（含同义词联想）；本地通知提醒；粘贴一段群通知自动抽取任务；子任务拆解与估时；实际耗时与复盘统计；首次使用引导与示例数据；主页按逾期/待办/已完成筛选。\n\nAI 抽取与拆解可选配在线大模型（菜单「AI 设置」），不配或连不上时自动改用本地规则。所有数据保存在本机，不配在线模型时应用完全不联网。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>
@@ -186,4 +186,35 @@
     <string name="stats_empty">还没有可统计的数据。先去建几条任务，或者载入示例数据看看统计长什么样。</string>
     <string name="stats_load_demo">载入示例数据</string>
     <string name="stats_demo_added">已载入示例数据</string>
+
+    <!-- v0.4 -->
+    <string name="filter_all">全部</string>
+    <string name="filter_overdue">逾期</string>
+    <string name="filter_todo">待办</string>
+    <string name="filter_done">已完成</string>
+    <string name="filter_empty_overdue">没有逾期的任务，保持住。</string>
+    <string name="filter_empty_todo">没有待办的任务，可以歇口气了。</string>
+    <string name="filter_empty_done">还没有勾掉过任务。</string>
+
+    <string name="menu_ai_settings">AI 设置</string>
+    <string name="title_ai_settings">AI 设置（可选）</string>
+    <string name="ai_settings_desc">填了就能用在线大模型抽取群通知、拆解任务和估时；不填或连不上时自动改用本地规则，功能照样能用。配置只存在本机，接口需为 OpenAI 兼容格式。</string>
+    <string name="ai_field_base">接口地址（如 https://api.openai.com/v1）</string>
+    <string name="ai_field_model">模型名（如 gpt-4o-mini）</string>
+    <string name="ai_field_key">API Key（只存在本机）</string>
+    <string name="ai_save">保存配置</string>
+    <string name="ai_clear">清除配置</string>
+    <string name="ai_saved">AI 配置已保存</string>
+    <string name="ai_cleared">已清除 AI 配置，改用本地规则</string>
+    <string name="ai_need_all">地址、模型名、Key 都要填，或者点「清除配置」改用本地规则</string>
+    <string name="ai_state_ready">当前：已配置 %1$s，AI 功能优先走在线模型</string>
+    <string name="ai_state_local">当前：未配置，AI 功能走本地规则</string>
+    <string name="ai_loading">AI 正在读…</string>
+    <string name="ai_remote_ok">%1$s 认出了 %2$d 条</string>
+    <string name="ai_break_loading">AI 正在拆…</string>
+    <string name="ai_break_remote_ok">%1$s 拆成了 %2$d 步</string>
+
+    <string name="ai_fallback">在线 AI 没连上（%1$s），已改用本地规则</string>
+    <string name="ai_fallback_empty">在线 AI 返回的内容读不懂，已改用本地规则</string>
+    <string name="ai_fallback_net">网络不可用</string>
 </resources>

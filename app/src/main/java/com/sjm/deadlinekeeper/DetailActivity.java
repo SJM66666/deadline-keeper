@@ -25,6 +25,7 @@ import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.util.AiRules;
 import com.sjm.deadlinekeeper.util.PlanEngine;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
+import com.sjm.deadlinekeeper.util.RemoteAi;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
 import java.util.List;
@@ -51,6 +52,7 @@ public class DetailActivity extends AppCompatActivity {
     private TextView tvSubtaskNone;
     private LinearLayout subtaskContainer;
     private MaterialButton btnToggle;
+    private MaterialButton btnBreak;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,7 +109,8 @@ public class DetailActivity extends AppCompatActivity {
             startActivity(intent);
         });
         findViewById(R.id.btn_delete).setOnClickListener(v -> confirmDelete());
-        findViewById(R.id.btn_ai_break).setOnClickListener(v -> confirmBreakdown());
+        btnBreak = findViewById(R.id.btn_ai_break);
+        btnBreak.setOnClickListener(v -> confirmBreakdown());
     }
 
     @Override
@@ -265,8 +268,39 @@ public class DetailActivity extends AppCompatActivity {
     }
 
     private void doBreakdown() {
-        int total = task.estMinutes > 0 ? task.estMinutes : AiRules.estimate(task.title);
-        List<Subtask> items = AiRules.breakdown(task.title, total);
+        final int total = task.estMinutes > 0 ? task.estMinutes : AiRules.estimate(task.title);
+        final String title = task.title;
+        final RemoteAi.Config cfg = RemoteAi.load(this);
+        if (!cfg.ready()) {
+            applyBreakdown(AiRules.breakdown(title, total), total, null);
+            return;
+        }
+        btnBreak.setEnabled(false);
+        btnBreak.setText(R.string.ai_break_loading);
+        new Thread(() -> {
+            try {
+                final List<Subtask> remote = RemoteAi.breakdown(cfg, title, total);
+                runOnUiThread(() -> {
+                    btnBreak.setEnabled(true);
+                    btnBreak.setText(R.string.btn_ai_break);
+                    applyBreakdown(remote, total, getString(R.string.ai_break_remote_ok, cfg.model, remote.size()));
+                });
+            } catch (final Exception e) {
+                runOnUiThread(() -> {
+                    btnBreak.setEnabled(true);
+                    btnBreak.setText(R.string.btn_ai_break);
+                    applyBreakdown(AiRules.breakdown(title, total), total, null);
+                    String reason = e.getMessage() == null ? "" : e.getMessage();
+                    if (reason.length() > 60) {
+                        reason = reason.substring(0, 60);
+                    }
+                    Toast.makeText(this, getString(R.string.ai_fallback, reason), Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
+    }
+
+    private void applyBreakdown(List<Subtask> items, int total, String note) {
         subtaskDao.replaceAll(taskId, items);
 
         if (task.estMinutes <= 0) {
@@ -278,8 +312,9 @@ public class DetailActivity extends AppCompatActivity {
             taskDao.update(task);
         }
         renderSubtasks();
-        Toast.makeText(this, "已拆成 " + items.size() + " 步，总估时 " + TimeUtils.minutesText(total),
-                Toast.LENGTH_SHORT).show();
+        String msg = note != null ? note
+                : ("已拆成 " + items.size() + " 步，总估时 " + TimeUtils.minutesText(total));
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
     private void showConflicts() {

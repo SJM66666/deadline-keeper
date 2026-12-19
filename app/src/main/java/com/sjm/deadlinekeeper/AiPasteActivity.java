@@ -27,6 +27,7 @@ import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.model.TaskDraft;
 import com.sjm.deadlinekeeper.ui.DuePickerDialog;
 import com.sjm.deadlinekeeper.util.AiRules;
+import com.sjm.deadlinekeeper.util.RemoteAi;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
@@ -56,6 +57,7 @@ public class AiPasteActivity extends AppCompatActivity {
     private TextView summaryView;
     private TextView emptyView;
     private MaterialButton btnImport;
+    private MaterialButton btnRun;
     private DraftAdapter adapter;
 
     private final List<TaskDraft> drafts = new ArrayList<>();
@@ -87,7 +89,8 @@ public class AiPasteActivity extends AppCompatActivity {
             etContent.setText(SAMPLE);
             etContent.setSelection(SAMPLE.length());
         });
-        findViewById(R.id.btn_run).setOnClickListener(v -> run());
+        btnRun = findViewById(R.id.btn_run);
+        btnRun.setOnClickListener(v -> run());
         btnImport.setOnClickListener(v -> doImport());
 
         updateImportButton();
@@ -105,19 +108,63 @@ public class AiPasteActivity extends AppCompatActivity {
             Toast.makeText(this, "内容太长，只取前 " + MAX_LEN + " 个字", Toast.LENGTH_SHORT).show();
         }
 
-        drafts.clear();
-        drafts.addAll(AiRules.extract(raw, taskDao.courseNames()));
-        adapter.notifyDataSetChanged();
+        final String text = raw;
+        summaryView.setText("");
+        emptyView.setVisibility(View.GONE);
 
+        RemoteAi.Config cfg = RemoteAi.load(this);
+        if (!cfg.ready()) {
+            // 没配在线模型：本地规则直接上
+            extractLocal(text, null);
+            return;
+        }
+
+        setBusy(true);
+        new Thread(() -> {
+            try {
+                final List<TaskDraft> remote = RemoteAi.extract(cfg, text);
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    applyDrafts(remote, remote.isEmpty() ? null
+                            : getString(R.string.ai_remote_ok, cfg.model, remote.size()));
+                });
+            } catch (final Exception e) {
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    extractLocal(text, e.getMessage());
+                });
+            }
+        }).start();
+    }
+
+    private void extractLocal(String raw, String fallbackReason) {
+        List<TaskDraft> local = AiRules.extract(raw, taskDao.courseNames());
+        applyDrafts(local, null);
+        if (fallbackReason != null) {
+            String reason = fallbackReason.length() > 60 ? fallbackReason.substring(0, 60) : fallbackReason;
+            Toast.makeText(this, getString(R.string.ai_fallback, reason), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void applyDrafts(List<TaskDraft> incoming, String summaryText) {
+        drafts.clear();
+        drafts.addAll(incoming);
+        adapter.notifyDataSetChanged();
         if (drafts.isEmpty()) {
             summaryView.setText("");
             emptyView.setText(R.string.ai_paste_none);
             emptyView.setVisibility(View.VISIBLE);
         } else {
-            summaryView.setText(getString(R.string.ai_paste_found, drafts.size()));
+            summaryView.setText(summaryText != null ? summaryText
+                    : getString(R.string.ai_paste_found, drafts.size()));
             emptyView.setVisibility(View.GONE);
         }
         updateImportButton();
+    }
+
+    private void setBusy(boolean busy) {
+        btnRun.setEnabled(!busy);
+        btnRun.setText(busy ? R.string.ai_loading : R.string.ai_paste_run);
     }
 
     private int selectedCount() {

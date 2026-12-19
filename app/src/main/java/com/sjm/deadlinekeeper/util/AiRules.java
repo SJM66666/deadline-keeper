@@ -224,7 +224,7 @@ public final class AiRules {
                 title = trimTitle(text);
             }
             draft.title = title;
-            draft.dueAt = due > 0 ? due : nextDefaultDue();
+            draft.dueAt = due > 0 ? due : defaultDue();
             draft.course = matchCourse(text, knownCourses);
             draft.estMinutes = estimate(text);
             draft.priority = guessPriority(text);
@@ -447,7 +447,7 @@ public final class AiRules {
     }
 
     /** 一句话里没有日期时的兜底：明天 22:00。 */
-    private static long nextDefaultDue() {
+    public static long defaultDue() {
         LocalDateTime ldt = LocalDateTime.of(LocalDate.now().plusDays(1), LocalTime.of(22, 0));
         return ldt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }

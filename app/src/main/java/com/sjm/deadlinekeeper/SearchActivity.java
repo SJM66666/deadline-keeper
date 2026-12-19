@@ -20,14 +20,18 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.sjm.deadlinekeeper.data.TaskDao;
 import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.ui.TaskAdapter;
+import com.sjm.deadlinekeeper.util.AiRules;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 检索：待办、已完成、逾期一起搜。
- * 多个关键词先按"全部命中"搜，搜不到再放宽成"任一命中"，避免关键词多一个就一条都出不来。
+ * 多个关键词先按"全部命中"搜，搜不到再放宽成"任一命中"。
+ * v0.3 起每个关键词还会做同义词联想（高数 ↔ 高等数学），同一组内算命中。
  */
 public class SearchActivity extends AppCompatActivity implements TaskAdapter.Listener {
 
@@ -36,9 +40,11 @@ public class SearchActivity extends AppCompatActivity implements TaskAdapter.Lis
     private TextInputEditText etKeyword;
     private ChipGroup chipFilter;
     private TextView countView;
+    private TextView suggestView;
     private TextView emptyView;
     private RecyclerView recycler;
     private boolean widened;
+    private String currentSuggestion;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +61,7 @@ public class SearchActivity extends AppCompatActivity implements TaskAdapter.Lis
         etKeyword = findViewById(R.id.et_keyword);
         chipFilter = findViewById(R.id.chip_filter);
         countView = findViewById(R.id.search_count);
+        suggestView = findViewById(R.id.search_suggest);
         emptyView = findViewById(R.id.empty_text);
         recycler = findViewById(R.id.recycler);
 
@@ -77,6 +84,14 @@ public class SearchActivity extends AppCompatActivity implements TaskAdapter.Lis
             }
         });
         chipFilter.setOnCheckedStateChangeListener((group, checkedIds) -> doSearch());
+
+        suggestView.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(currentSuggestion)) {
+                return;
+            }
+            etKeyword.setText(currentSuggestion);
+            etKeyword.setSelection(currentSuggestion.length());
+        });
 
         doSearch();
         etKeyword.requestFocus();
@@ -108,11 +123,12 @@ public class SearchActivity extends AppCompatActivity implements TaskAdapter.Lis
             }
         }
 
+        List<List<String>> groups = AiRules.expandAll(tokens);
         int filter = currentFilter();
-        List<Task> result = taskDao.search(tokens, filter, true);
+        List<Task> result = taskDao.searchGroups(groups, filter, true);
         widened = false;
-        if (result.isEmpty() && tokens.size() > 1) {
-            result = taskDao.search(tokens, filter, false);
+        if (result.isEmpty() && groups.size() > 1) {
+            result = taskDao.searchGroups(groups, filter, false);
             widened = !result.isEmpty();
         }
         adapter.submit(result);
@@ -125,9 +141,45 @@ public class SearchActivity extends AppCompatActivity implements TaskAdapter.Lis
             countView.setText(getString(R.string.search_count, result.size()));
         }
 
+        showSynonymHint(groups, tokens);
+
         boolean empty = result.isEmpty();
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    /** 把这次实际用上的同义词和"要不要换个说法搜"的提示显示出来，让人知道结果为什么多出来。 */
+    private void showSynonymHint(List<List<String>> groups, List<String> tokens) {
+        Set<String> extra = new LinkedHashSet<>();
+        for (int i = 0; i < groups.size() && i < tokens.size(); i++) {
+            for (String variant : groups.get(i)) {
+                if (!variant.equalsIgnoreCase(tokens.get(i))) {
+                    extra.add(variant);
+                }
+            }
+        }
+
+        currentSuggestion = null;
+        if (!tokens.isEmpty()) {
+            currentSuggestion = AiRules.suggestion(tokens.get(tokens.size() - 1));
+        }
+
+        if (!extra.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (String word : extra) {
+                if (sb.length() > 0) {
+                    sb.append("、");
+                }
+                sb.append(word);
+            }
+            suggestView.setText(getString(R.string.search_synonyms, sb.toString()));
+            suggestView.setVisibility(View.VISIBLE);
+        } else if (currentSuggestion != null) {
+            suggestView.setText(getString(R.string.search_suggest, currentSuggestion));
+            suggestView.setVisibility(View.VISIBLE);
+        } else {
+            suggestView.setVisibility(View.GONE);
+        }
     }
 
     @Override

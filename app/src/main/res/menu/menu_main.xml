@@ -8,6 +8,16 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/action_ai_paste"
+        android:title="@string/action_ai_paste"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_stats"
+        android:title="@string/title_stats"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_sort"
         android:title="@string/menu_sort"
         app:showAsAction="never" />

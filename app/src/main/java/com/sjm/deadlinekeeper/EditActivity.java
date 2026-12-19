@@ -18,6 +18,7 @@ import com.sjm.deadlinekeeper.data.CourseDao;
 import com.sjm.deadlinekeeper.data.TaskDao;
 import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.ui.DuePickerDialog;
+import com.sjm.deadlinekeeper.util.AiRules;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
@@ -74,6 +75,18 @@ public class EditActivity extends AppCompatActivity {
             dueAt = millis;
             updateDueText();
         }));
+        findViewById(R.id.btn_ai_est).setOnClickListener(v -> {
+            String title = textOf(etTitle);
+            if (TextUtils.isEmpty(title)) {
+                Toast.makeText(this, R.string.ai_est_need_title, Toast.LENGTH_SHORT).show();
+                etTitle.requestFocus();
+                return;
+            }
+            int minutes = AiRules.estimate(title);
+            etEst.setText(String.valueOf(minutes));
+            Toast.makeText(this, getString(R.string.ai_est_done, TimeUtils.minutesText(minutes)),
+                    Toast.LENGTH_SHORT).show();
+        });
         findViewById(R.id.btn_save).setOnClickListener(v -> save());
         findViewById(R.id.btn_cancel).setOnClickListener(v -> finish());
 

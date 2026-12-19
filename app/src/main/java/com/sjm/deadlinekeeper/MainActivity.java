@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -27,6 +28,9 @@ import com.sjm.deadlinekeeper.util.PlanEngine;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity implements TaskAdapter.Listener {
@@ -74,10 +78,16 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
                 startActivity(new Intent(this, TodayActivity.class)));
         findViewById(R.id.entry_week).setOnClickListener(v ->
                 startActivity(new Intent(this, WeekLoadActivity.class)));
+        findViewById(R.id.entry_stats).setOnClickListener(v ->
+                startActivity(new Intent(this, StatsActivity.class)));
         conflictBanner.setOnClickListener(v ->
                 startActivity(new Intent(this, ConflictActivity.class)));
 
         askNotificationPermission();
+
+        if (TextUtils.isEmpty(settingsDao.get("onboarded", ""))) {
+            startActivity(new Intent(this, OnboardingActivity.class));
+        }
     }
 
     private void askNotificationPermission() {
@@ -99,23 +109,41 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
 
     private void reload() {
         List<Task> tasks = taskDao.listAll(sortMode);
-        adapter.submit(tasks);
 
-        int todo = 0;
+        List<Task> overdue = new ArrayList<>();
+        List<Task> todo = new ArrayList<>();
+        List<Task> done = new ArrayList<>();
         int minutes = 0;
-        int overdue = 0;
         for (Task t : tasks) {
-            if (!t.isDone()) {
-                todo++;
+            if (t.isDone()) {
+                done.add(t);
+            } else if (TimeUtils.isOverdue(t.dueAt, t.status)) {
+                overdue.add(t);
                 minutes += t.estMinutes;
-                if (TimeUtils.isOverdue(t.dueAt, t.status)) {
-                    overdue++;
-                }
+            } else {
+                todo.add(t);
+                minutes += t.estMinutes;
             }
         }
+        Collections.sort(done, new Comparator<Task>() {
+            @Override
+            public int compare(Task a, Task b) {
+                return Long.compare(b.doneAt, a.doneAt);
+            }
+        });
 
-        headerCount.setText(getString(R.string.header_count, todo));
-        headerHours.setText(getString(R.string.header_hours, TimeUtils.minutesText(minutes), overdue));
+        List<TaskAdapter.Section> sections = new ArrayList<>();
+        sections.add(new TaskAdapter.Section(getString(R.string.section_overdue),
+                getColor(R.color.danger), getString(R.string.section_overdue_hint), overdue));
+        sections.add(new TaskAdapter.Section(getString(R.string.section_todo),
+                getColor(R.color.primary), null, todo));
+        sections.add(new TaskAdapter.Section(getString(R.string.section_done),
+                getColor(R.color.success), null, done));
+        adapter.submitSections(sections);
+
+        headerCount.setText(getString(R.string.header_count, overdue.size() + todo.size()));
+        headerHours.setText(getString(R.string.header_hours,
+                TimeUtils.minutesText(minutes), overdue.size()));
 
         List<Conflict> conflicts = PlanEngine.detectConflicts(tasks);
         if (conflicts.isEmpty()) {
@@ -150,6 +178,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         int id = item.getItemId();
         if (id == R.id.action_search) {
             startActivity(new Intent(this, SearchActivity.class));
+            return true;
+        }
+        if (id == R.id.action_ai_paste) {
+            startActivity(new Intent(this, AiPasteActivity.class));
+            return true;
+        }
+        if (id == R.id.action_stats) {
+            startActivity(new Intent(this, StatsActivity.class));
             return true;
         }
         if (id == R.id.action_today) {
@@ -223,7 +259,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     }
 
     private void confirmClear() {
-        if (adapter.getItemCount() == 0) {
+        if (adapter.getTaskCount() == 0) {
             Toast.makeText(this, R.string.toast_no_data, Toast.LENGTH_SHORT).show();
             return;
         }

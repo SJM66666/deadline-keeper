@@ -64,7 +64,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">MUDDL 0.6.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知或选一张通知截图，由在线大模型抽取任务）、AI 拆解与估时、首页 AI 建议、手动新建、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 功能（AI 录入、图片识别、AI 拆解、AI 建议）必须联网并配置在线模型；断网时应用仍可正常使用，只是只能手动新建任务，清单、筛选、冲突检测、提醒和统计都不受影响。所有数据保存在本机。</string>
+    <string name="about_message">MUDDL 0.7.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知或选一张通知截图，由在线大模型抽取任务）、AI 拆解与估时、首页 AI 建议、手动新建、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 功能（AI 录入、图片识别、AI 拆解、AI 建议）必须联网并配置在线模型；断网时应用仍可正常使用，只是只能手动新建任务，清单、筛选、冲突检测、提醒和统计都不受影响。所有数据保存在本机。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>
@@ -200,7 +200,7 @@
 
     <string name="menu_ai_settings">AI 设置</string>
     <string name="title_ai_settings">AI 设置</string>
-    <string name="ai_settings_desc">AI 功能（文字/图片录入、拆解）必须联网使用在线大模型。接口需为 OpenAI 兼容格式，配置只存在本机。下面文本框里已是常用示例，换成你自己的地址、模型和 Key 即可；识图需要选用支持图片的模型（如 gpt-4o-mini、qwen-vl 等）。</string>
+    <string name="ai_settings_desc">AI 功能（文字/图片录入、拆解）必须联网使用在线大模型。接口需为 OpenAI 兼容格式，配置只存在本机。点下面的常用服务可以一键填入地址和模型，再填上自己的 Key；填完点「测试连接」确认能用再保存。识图需要模型本身支持图片输入。</string>
     <string name="ai_field_base">接口地址</string>
     <string name="ai_field_model">模型名</string>
     <string name="ai_field_key">API Key（只存在本机）</string>
@@ -243,4 +243,14 @@
     <string name="ai_go_settings">去 AI 设置</string>
     <string name="ai_manual_new">手动新建</string>
     <string name="ai_error_title">AI 处理失败</string>
-    <string name="ai_error_msg">原因：%1$s\n\n请检查网络，或到「AI 设置」核对接口地址、模型名和 Key 后重试；也可以返回主页使用手动新建任务。</string></resources>
+    <string name="ai_error_msg">原因：%1$s\n\n可到「AI 设置」点「测试连接」核对地址、模型名和 Key，或换一个国内可访问的服务；也可以返回主页使用手动新建任务。</string>
+    <!-- v0.7 -->
+    <string name="ai_preset_label">常用服务（点一下自动填入地址和模型）</string>
+    <string name="ai_preset_filled">已填入 %1$s：模型 %2$s（%3$s）</string>
+    <string name="ai_vision_yes">支持图片识别</string>
+    <string name="ai_vision_no">不支持图片，只能处理文字</string>
+    <string name="ai_test">测试连接</string>
+    <string name="ai_testing">正在测试…</string>
+    <string name="ai_test_need">先把地址、模型名和 Key 填完再测试</string>
+    <string name="ai_test_ok">连接成功：%1$s 响应 %2$d 毫秒，可以正常使用</string>
+    <string name="ai_test_fail">测试失败：%1$s</string></resources>

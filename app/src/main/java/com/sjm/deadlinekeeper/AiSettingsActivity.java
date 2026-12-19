@@ -12,8 +12,8 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.sjm.deadlinekeeper.util.RemoteAi;
 
 /**
- * AI 设置（可选）：填 OpenAI 兼容接口的地址、模型名和 Key。
- * 不填也能用——那时 AI 功能走本地规则。配置只写进本机 settings 表。
+ * AI 设置：填 OpenAI 兼容接口的地址、模型名和 Key。
+ * AI 功能必须联网并配置好这里才能用；配置只写进本机 settings 表。
  */
 public class AiSettingsActivity extends AppCompatActivity {
 

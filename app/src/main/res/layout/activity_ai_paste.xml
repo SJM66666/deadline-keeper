@@ -30,7 +30,7 @@
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/et_content"
             android:layout_width="match_parent"
-            android:layout_height="120dp"
+            android:layout_height="110dp"
             android:gravity="top|start"
             android:inputType="textMultiLine"
             android:maxLines="8"
@@ -43,14 +43,28 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
+        android:paddingStart="12dp"
         android:paddingEnd="16dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_pick_image"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/ai_pick_image"
+            android:textColor="@color/accent_dark" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_sample"
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/ai_paste_sample"
             android:textColor="@color/primary" />
 
@@ -66,6 +80,46 @@
             android:text="@string/ai_paste_run"
             app:backgroundTint="@color/primary"
             app:cornerRadius="8dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/image_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/iv_picked"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:contentDescription="@string/ai_pick_image"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/tv_image_note"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/ai_image_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_image_remove"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/ai_image_remove"
+            android:textColor="@color/primary"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView

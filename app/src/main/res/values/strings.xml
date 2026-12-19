@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">骄猫DDL</string>
+    <string name="app_name">MUDDL</string>
 
     <string name="header_count">待完成 %1$d 项</string>
     <string name="header_hours">累计预估 %1$s · 已逾期 %2$d 项</string>
@@ -64,7 +64,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">骄猫DDL 0.5.1\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知自动抽取任务，可选在线大模型）、AI 拆解与估时、首页 AI 建议、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 是主流程的第一入口：点右下角「AI 录入」即可；手动新建在菜单里。不配在线模型时 AI 走本地规则，所有数据保存在本机。</string>
+    <string name="about_message">MUDDL 0.6.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知或选一张通知截图，由在线大模型抽取任务）、AI 拆解与估时、首页 AI 建议、手动新建、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 功能（AI 录入、图片识别、AI 拆解、AI 建议）必须联网并配置在线模型；断网时应用仍可正常使用，只是只能手动新建任务，清单、筛选、冲突检测、提醒和统计都不受影响。所有数据保存在本机。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>
@@ -120,7 +120,7 @@
     <string name="entry_stats">复盘统计</string>
     <string name="title_stats">复盘统计</string>
     <string name="action_ai_paste">AI 粘贴抽取</string>
-    <string name="title_ai_paste">粘贴一段通知</string>
+    <string name="title_ai_paste">AI 录入</string>
 
     <string name="section_overdue">已逾期</string>
     <string name="section_todo">待办</string>
@@ -140,21 +140,21 @@
     <string name="onboard_demo_ok">示例数据已载入，可以拿它试各种功能</string>
     <string name="onboard_demo_exists">已经载入过示例数据了</string>
     <string name="onboard_1_title">先把截止日期记下来</string>
-    <string name="onboard_1_desc">所有任务都在这一页：可按全部 / 逾期 / 待办 / 已完成筛选，也能按具体截止日期只看某一天。点右下角「AI 录入」把群里的通知粘进来，是最省事的记法；想手填就用右上角菜单里的「手动新建任务」。</string>
-    <string name="onboard_2_title">粘贴一段通知，自动变任务</string>
-    <string name="onboard_2_desc">群里的通知直接复制过来，AI 会认出「哪天交、哪门课、大概要花多久」，你确认一下再导入。认不出来的句子会跳过，不会乱建任务。</string>
+    <string name="onboard_1_desc">所有任务都在这一页：可按全部 / 逾期 / 待办 / 已完成筛选，也能按具体截止日期只看某一天。底部有「AI 录入」和「手动新建」两个按钮：把群里的通知粘进来或选张截图，交给 AI 建任务最省事；想自己填就点「手动新建」。</string>
+    <string name="onboard_2_title">粘贴通知或截图，自动变任务</string>
+    <string name="onboard_2_desc">群里的通知直接复制过来，或者截张图交给 AI（需要联网），AI 会认出「哪天交、哪门课、大概要花多久」，你确认一下再导入。认不出来的内容会跳过，不会乱建任务。</string>
     <string name="onboard_3_title">大任务可以拆开做</string>
-    <string name="onboard_3_desc">作业、报告、课程设计这类活，点详情页的「AI 拆解」会拆成几条子任务并给出估时，一条条勾掉比盯着一个截止时间轻松。</string>
+    <string name="onboard_3_desc">作业、报告、课程设计这类活，点详情页的「AI 拆解」会拆成几条可执行的子任务并给出估时（需要联网），一条条勾掉比盯着一个截止时间轻松。</string>
     <string name="onboard_4_title">做完以后看看统计</string>
-    <string name="onboard_4_desc">记下实际花了多久，复盘页会告诉你估时准不准、哪门课拖得最久。数据只存在本机，不联网也能用。</string>
+    <string name="onboard_4_desc">记下实际花了多久，复盘页会告诉你估时准不准、哪门课拖得最久。任务和统计都在本机，断网也能看；断网时 AI 用不了，手动新建照常。</string>
 
-    <string name="ai_paste_hint">把群通知、课程群消息整段粘进来</string>
-    <string name="ai_paste_helper">支持「9月12日晚上8点前交」「明天下午三点」「下周三」这类写法</string>
+    <string name="ai_paste_hint">把群通知、课程群消息整段粘进来，或选一张通知截图</string>
+    <string name="ai_paste_helper">支持「9月12日晚上8点前交」「明天下午三点」「下周三」这类写法；AI 需联网</string>
     <string name="ai_paste_run">开始抽取</string>
     <string name="ai_paste_sample">填一段示例</string>
     <string name="ai_paste_found">认出 %1$d 条，勾选后导入</string>
     <string name="ai_paste_none">这段里没认出像任务的内容。换一段，或点「填一段示例」看看能认出什么。</string>
-    <string name="ai_paste_empty">先粘一段内容再抽取</string>
+    <string name="ai_paste_empty">先粘一段内容或选一张图片再抽取</string>
     <string name="ai_paste_import">导入所选（%1$d）</string>
     <string name="ai_paste_imported">已导入 %1$d 条</string>
     <string name="ai_paste_skipped">有 %1$d 条和已有任务重复，已跳过</string>
@@ -199,26 +199,22 @@
     <string name="filter_empty_done">还没有勾掉过任务。</string>
 
     <string name="menu_ai_settings">AI 设置</string>
-    <string name="title_ai_settings">AI 设置（可选）</string>
-    <string name="ai_settings_desc">填好后 AI 抽取和拆解会优先走在线大模型；不填或连不上时自动改用本地规则，功能照样能用。接口需为 OpenAI 兼容格式，配置只存在本机。下面文本框里已是常用示例，换成你自己的地址、模型和 Key 即可。</string>
+    <string name="title_ai_settings">AI 设置</string>
+    <string name="ai_settings_desc">AI 功能（文字/图片录入、拆解）必须联网使用在线大模型。接口需为 OpenAI 兼容格式，配置只存在本机。下面文本框里已是常用示例，换成你自己的地址、模型和 Key 即可；识图需要选用支持图片的模型（如 gpt-4o-mini、qwen-vl 等）。</string>
     <string name="ai_field_base">接口地址</string>
     <string name="ai_field_model">模型名</string>
     <string name="ai_field_key">API Key（只存在本机）</string>
     <string name="ai_save">保存配置</string>
     <string name="ai_clear">清除配置</string>
     <string name="ai_saved">AI 配置已保存</string>
-    <string name="ai_cleared">已清除 AI 配置，改用本地规则</string>
-    <string name="ai_need_all">地址、模型名、Key 都要填，或者点「清除配置」改用本地规则</string>
-    <string name="ai_state_ready">当前：已配置 %1$s，AI 功能优先走在线模型</string>
-    <string name="ai_state_local">当前：未配置，AI 功能走本地规则</string>
+    <string name="ai_cleared">已清除 AI 配置，AI 功能暂不可用</string>
+    <string name="ai_need_all">地址、模型名、Key 都要填；或者点「清除配置」</string>
+    <string name="ai_state_ready">当前：已配置 %1$s，联网后 AI 功能可用</string>
+    <string name="ai_state_local">当前：未配置，AI 功能不可用；填好后保存，联网即可使用</string>
     <string name="ai_loading">AI 正在读…</string>
     <string name="ai_remote_ok">%1$s 认出了 %2$d 条</string>
     <string name="ai_break_loading">AI 正在拆…</string>
     <string name="ai_break_remote_ok">%1$s 拆成了 %2$d 步</string>
-
-    <string name="ai_fallback">在线 AI 没连上（%1$s），已改用本地规则</string>
-    <string name="ai_fallback_empty">在线 AI 返回的内容读不懂，已改用本地规则</string>
-    <string name="ai_fallback_net">网络不可用</string>
 
     <!-- v0.5 -->
     <string name="menu_new_manual">手动新建任务</string>
@@ -230,4 +226,21 @@
     <string name="ai_tip_label">AI 建议</string>
     <string name="ai_tip_title">先做：%1$s</string>
     <string name="ai_tip_reason">%1$s · 点开直接做</string>
-</resources>
+
+    <!-- v0.6 -->
+    <string name="fab_manual">手动新建</string>
+    <string name="ai_pick_image">选图片</string>
+    <string name="ai_image_hint">已选择图片，点「开始抽取」由 AI 识别图里的通知并抽出任务</string>
+    <string name="ai_image_remove">移除</string>
+    <string name="ai_image_loading">AI 正在识别图片…</string>
+    <string name="ai_image_remote_ok">%1$s 从图片认出 %2$d 条</string>
+    <string name="ai_image_none">图片里没认出像任务的内容。换一张，或把文字复制出来粘贴再抽取。</string>
+    <string name="ai_image_decode_fail">图片读不出来，换一张试试</string>
+    <string name="ai_net_title">AI 功能需要联网</string>
+    <string name="ai_net_offline">未识别到网络，请检查WLAN或数据网络是否正常连接或启用，可以选择主页中的手动新建任务。</string>
+    <string name="ai_not_config_title">还没有配置 AI 服务</string>
+    <string name="ai_not_config_msg">AI 录入、识别图片和 AI 拆解需要联网调用在线大模型。请先在「AI 设置」里填写接口地址、模型名和 API Key。</string>
+    <string name="ai_go_settings">去 AI 设置</string>
+    <string name="ai_manual_new">手动新建</string>
+    <string name="ai_error_title">AI 处理失败</string>
+    <string name="ai_error_msg">原因：%1$s\n\n请检查网络，或到「AI 设置」核对接口地址、模型名和 Key 后重试；也可以返回主页使用手动新建任务。</string></resources>

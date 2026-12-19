@@ -23,6 +23,7 @@ import com.sjm.deadlinekeeper.model.Conflict;
 import com.sjm.deadlinekeeper.model.Subtask;
 import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.util.AiRules;
+import com.sjm.deadlinekeeper.util.AiUi;
 import com.sjm.deadlinekeeper.util.PlanEngine;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.RemoteAi;
@@ -270,11 +271,11 @@ public class DetailActivity extends AppCompatActivity {
     private void doBreakdown() {
         final int total = task.estMinutes > 0 ? task.estMinutes : AiRules.estimate(task.title);
         final String title = task.title;
-        final RemoteAi.Config cfg = RemoteAi.load(this);
-        if (!cfg.ready()) {
-            applyBreakdown(AiRules.breakdown(title, total), total, null);
+        // AI 拆解需要联网并已配置模型；不满足时弹窗说明，不改用本地模板
+        if (!AiUi.ensureReady(this)) {
             return;
         }
+        final RemoteAi.Config cfg = RemoteAi.load(this);
         btnBreak.setEnabled(false);
         btnBreak.setText(R.string.ai_break_loading);
         new Thread(() -> {
@@ -289,12 +290,7 @@ public class DetailActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     btnBreak.setEnabled(true);
                     btnBreak.setText(R.string.btn_ai_break);
-                    applyBreakdown(AiRules.breakdown(title, total), total, null);
-                    String reason = e.getMessage() == null ? "" : e.getMessage();
-                    if (reason.length() > 60) {
-                        reason = reason.substring(0, 60);
-                    }
-                    Toast.makeText(this, getString(R.string.ai_fallback, reason), Toast.LENGTH_LONG).show();
+                    AiUi.showError(this, e.getMessage());
                 });
             }
         }).start();

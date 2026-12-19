@@ -28,7 +28,9 @@ import com.sjm.deadlinekeeper.data.TaskDao;
 import com.sjm.deadlinekeeper.model.Conflict;
 import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.ui.TaskAdapter;
+import com.sjm.deadlinekeeper.util.AiUi;
 import com.sjm.deadlinekeeper.util.PlanEngine;
+import com.sjm.deadlinekeeper.util.RemoteAi;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
@@ -130,12 +132,16 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         recycler.setLayoutManager(new LinearLayoutManager(this));
         recycler.setAdapter(adapter);
 
-        // 主入口是 AI 录入：把群通知粘进来就能建任务；手填放在菜单和空状态的次按钮里
-        View.OnClickListener aiInput = v -> startActivity(new Intent(this, AiPasteActivity.class));
+        // 主页底部并排两个按钮：AI 录入（需联网并配置模型）和手动新建；断网时 AI 入口会提示改用手动新建
+        View.OnClickListener aiInput = v -> {
+            if (AiUi.ensureReady(this)) {
+                startActivity(new Intent(this, AiPasteActivity.class));
+            }
+        };
         View.OnClickListener manualAdd = v -> startActivity(new Intent(this, EditActivity.class));
         findViewById(R.id.fab).setOnClickListener(aiInput);
+        findViewById(R.id.fab_manual).setOnClickListener(manualAdd);
         findViewById(R.id.empty_action).setOnClickListener(aiInput);
-        findViewById(R.id.empty_action_manual).setOnClickListener(manualAdd);
         findViewById(R.id.entry_today).setOnClickListener(v ->
                 startActivity(new Intent(this, TodayActivity.class)));
         findViewById(R.id.entry_week).setOnClickListener(v ->
@@ -316,7 +322,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     /** 首页顶部的 AI 建议卡片：按逾期、截止远近、优先级挑一件最该先做的。 */
     private void showAiTip(List<Task> allTasks) {
         Task tip = PlanEngine.recommendNext(allTasks);
-        if (tip == null || dateFilter != null) {
+        // AI 建议属于 AI 功能，断网时不显示；手动新建和清单照常可用
+        if (tip == null || dateFilter != null || !RemoteAi.online(this)) {
             aiTipCard.setVisibility(View.GONE);
             return;
         }
@@ -350,10 +357,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         int id = item.getItemId();
         if (id == R.id.action_search) {
             startActivity(new Intent(this, SearchActivity.class));
-            return true;
-        }
-        if (id == R.id.action_new_manual) {
-            startActivity(new Intent(this, EditActivity.class));
             return true;
         }
         if (id == R.id.action_ai_settings) {

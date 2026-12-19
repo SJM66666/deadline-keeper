@@ -1,14 +1,23 @@
 package com.sjm.deadlinekeeper;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -27,21 +36,25 @@ import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.model.TaskDraft;
 import com.sjm.deadlinekeeper.ui.DuePickerDialog;
 import com.sjm.deadlinekeeper.util.AiRules;
+import com.sjm.deadlinekeeper.util.AiUi;
 import com.sjm.deadlinekeeper.util.RemoteAi;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 
 /**
- * AI 粘贴抽取：把群通知整段贴进来，本地规则认出任务，逐条确认后导入。
- * 失败路径都在这里兜住：空输入、认不出、一条没勾、与已有任务重复。
+ * AI 录入：粘贴一段群通知，或选一张通知截图，交给在线大模型抽取任务草稿，逐条确认后导入。
+ * AI 必须联网：没网或没配置模型时先弹窗说明，不静默降级；手动新建始终可用。
  */
 public class AiPasteActivity extends AppCompatActivity {
 
     private static final int MAX_LEN = 5000;
+    private static final int MAX_IMAGE_EDGE = 1400;
 
     private static final String SAMPLE =
             "各位同学好，本周几件事提醒一下：\n"
@@ -58,9 +71,23 @@ public class AiPasteActivity extends AppCompatActivity {
     private TextView emptyView;
     private MaterialButton btnImport;
     private MaterialButton btnRun;
+    private MaterialButton btnPickImage;
+    private MaterialButton btnSample;
+    private View imageRow;
+    private ImageView ivPicked;
+    private TextView tvImageRemove;
     private DraftAdapter adapter;
 
     private final List<TaskDraft> drafts = new ArrayList<>();
+    private Uri pickedImage = null;
+
+    private final ActivityResultLauncher<String> pickImageLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    pickedImage = uri;
+                    showPickedImage();
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,15 +106,30 @@ public class AiPasteActivity extends AppCompatActivity {
         summaryView = findViewById(R.id.ai_summary);
         emptyView = findViewById(R.id.empty_text);
         btnImport = findViewById(R.id.btn_import);
+        btnPickImage = findViewById(R.id.btn_pick_image);
+        btnSample = findViewById(R.id.btn_sample);
+        imageRow = findViewById(R.id.image_row);
+        ivPicked = findViewById(R.id.iv_picked);
+        tvImageRemove = findViewById(R.id.tv_image_remove);
         RecyclerView recycler = findViewById(R.id.recycler);
 
         adapter = new DraftAdapter();
         recycler.setLayoutManager(new LinearLayoutManager(this));
         recycler.setAdapter(adapter);
 
-        findViewById(R.id.btn_sample).setOnClickListener(v -> {
+        btnSample.setOnClickListener(v -> {
             etContent.setText(SAMPLE);
             etContent.setSelection(SAMPLE.length());
+        });
+        btnPickImage.setOnClickListener(v -> {
+            if (!AiUi.ensureReady(this)) {
+                return;
+            }
+            pickImageLauncher.launch("image/*");
+        });
+        tvImageRemove.setOnClickListener(v -> {
+            pickedImage = null;
+            showPickedImage();
         });
         btnRun = findViewById(R.id.btn_run);
         btnRun.setOnClickListener(v -> run());
@@ -96,9 +138,21 @@ public class AiPasteActivity extends AppCompatActivity {
         updateImportButton();
     }
 
+    private void showPickedImage() {
+        if (pickedImage == null) {
+            imageRow.setVisibility(View.GONE);
+            ivPicked.setImageDrawable(null);
+        } else {
+            imageRow.setVisibility(View.VISIBLE);
+            ivPicked.setImageURI(null);
+            ivPicked.setImageURI(pickedImage);
+        }
+    }
+
     private void run() {
         String raw = etContent.getText() == null ? "" : etContent.getText().toString().trim();
-        if (TextUtils.isEmpty(raw)) {
+        final boolean fromImage = pickedImage != null;
+        if (TextUtils.isEmpty(raw) && !fromImage) {
             Toast.makeText(this, R.string.ai_paste_empty, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -107,52 +161,104 @@ public class AiPasteActivity extends AppCompatActivity {
             etContent.setText(raw);
             Toast.makeText(this, "内容太长，只取前 " + MAX_LEN + " 个字", Toast.LENGTH_SHORT).show();
         }
-
-        final String text = raw;
-        summaryView.setText("");
-        emptyView.setVisibility(View.GONE);
-
-        RemoteAi.Config cfg = RemoteAi.load(this);
-        if (!cfg.ready()) {
-            // 没配在线模型：本地规则直接上
-            extractLocal(text, null);
+        if (!AiUi.ensureReady(this)) {
             return;
         }
 
-        setBusy(true);
+        final String text = raw;
+        final Uri imgUri = pickedImage;
+        final RemoteAi.Config cfg = RemoteAi.load(this);
+        summaryView.setText("");
+        emptyView.setVisibility(View.GONE);
+
+        setBusy(true, fromImage);
         new Thread(() -> {
             try {
-                final List<TaskDraft> remote = RemoteAi.extract(cfg, text);
+                final List<TaskDraft> result;
+                final String summary;
+                if (imgUri != null) {
+                    String b64 = encodeImage(imgUri);
+                    if (b64 == null) {
+                        throw new java.io.IOException(getString(R.string.ai_image_decode_fail));
+                    }
+                    result = RemoteAi.extractFromImage(cfg, b64, text);
+                    summary = result.isEmpty() ? null
+                            : getString(R.string.ai_image_remote_ok, cfg.model, result.size());
+                } else {
+                    result = RemoteAi.extract(cfg, text);
+                    summary = result.isEmpty() ? null
+                            : getString(R.string.ai_remote_ok, cfg.model, result.size());
+                }
                 runOnUiThread(() -> {
-                    setBusy(false);
-                    applyDrafts(remote, remote.isEmpty() ? null
-                            : getString(R.string.ai_remote_ok, cfg.model, remote.size()));
+                    setBusy(false, false);
+                    applyDrafts(result, summary, fromImage);
                 });
             } catch (final Exception e) {
                 runOnUiThread(() -> {
-                    setBusy(false);
-                    extractLocal(text, e.getMessage());
+                    setBusy(false, false);
+                    AiUi.showError(this, e.getMessage());
                 });
             }
         }).start();
     }
 
-    private void extractLocal(String raw, String fallbackReason) {
-        List<TaskDraft> local = AiRules.extract(raw, taskDao.courseNames());
-        applyDrafts(local, null);
-        if (fallbackReason != null) {
-            String reason = fallbackReason.length() > 60 ? fallbackReason.substring(0, 60) : fallbackReason;
-            Toast.makeText(this, getString(R.string.ai_fallback, reason), Toast.LENGTH_LONG).show();
+    /** 把选中的图片缩到长边不超过 1400 像素并压成 JPEG，返回 Base64。 */
+    private String encodeImage(Uri uri) {
+        try {
+            Bitmap bmp;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ImageDecoder.Source src = ImageDecoder.createSource(getContentResolver(), uri);
+                bmp = ImageDecoder.decodeBitmap(src, (decoder, info, s) -> {
+                    int w = info.getSize().getWidth();
+                    int h = info.getSize().getHeight();
+                    int sample = 1;
+                    while (Math.max(w, h) / sample > MAX_IMAGE_EDGE) {
+                        sample *= 2;
+                    }
+                    decoder.setTargetSampleSize(sample);
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+            } else {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                try (InputStream is = getContentResolver().openInputStream(uri)) {
+                    BitmapFactory.decodeStream(is, null, bounds);
+                }
+                int sample = 1;
+                while (Math.max(bounds.outWidth, bounds.outHeight) / sample > MAX_IMAGE_EDGE) {
+                    sample *= 2;
+                }
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                try (InputStream is = getContentResolver().openInputStream(uri)) {
+                    bmp = BitmapFactory.decodeStream(is, null, opts);
+                }
+            }
+            if (bmp == null) {
+                return null;
+            }
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            int max = Math.max(w, h);
+            if (max > MAX_IMAGE_EDGE) {
+                float scale = MAX_IMAGE_EDGE / (float) max;
+                bmp = Bitmap.createScaledBitmap(bmp, Math.round(w * scale), Math.round(h * scale), true);
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 82, bos);
+            return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
         }
     }
 
-    private void applyDrafts(List<TaskDraft> incoming, String summaryText) {
+    private void applyDrafts(List<TaskDraft> incoming, String summaryText, boolean fromImage) {
         drafts.clear();
         drafts.addAll(incoming);
         adapter.notifyDataSetChanged();
         if (drafts.isEmpty()) {
             summaryView.setText("");
-            emptyView.setText(R.string.ai_paste_none);
+            emptyView.setText(fromImage ? R.string.ai_image_none : R.string.ai_paste_none);
             emptyView.setVisibility(View.VISIBLE);
         } else {
             summaryView.setText(summaryText != null ? summaryText
@@ -162,9 +268,12 @@ public class AiPasteActivity extends AppCompatActivity {
         updateImportButton();
     }
 
-    private void setBusy(boolean busy) {
+    private void setBusy(boolean busy, boolean imageMode) {
         btnRun.setEnabled(!busy);
-        btnRun.setText(busy ? R.string.ai_loading : R.string.ai_paste_run);
+        btnRun.setText(busy ? getString(imageMode ? R.string.ai_image_loading : R.string.ai_loading)
+                : getString(R.string.ai_paste_run));
+        btnPickImage.setEnabled(!busy);
+        btnSample.setEnabled(!busy);
     }
 
     private int selectedCount() {

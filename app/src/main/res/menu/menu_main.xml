@@ -8,11 +8,6 @@
         app:showAsAction="always" />
 
     <item
-        android:id="@+id/action_new_manual"
-        android:title="@string/menu_new_manual"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/action_ai_settings"
         android:title="@string/menu_ai_settings"
         app:showAsAction="never" />

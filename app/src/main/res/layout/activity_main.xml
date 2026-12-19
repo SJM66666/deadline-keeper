@@ -279,7 +279,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="16dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="96dp" />
+                android:paddingBottom="112dp" />
 
             <LinearLayout
                 android:id="@+id/empty_view"
@@ -326,15 +326,7 @@
                     android:paddingEnd="20dp"
                     android:text="@string/empty_action" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/empty_action_manual"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/empty_action_manual"
-                    android:textColor="@color/primary" />
-            </LinearLayout>
+                </LinearLayout>
 
             <TextView
                 android:id="@+id/filter_empty"
@@ -351,17 +343,46 @@
         </FrameLayout>
     </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/fab"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="24dp"
-        android:contentDescription="@string/fab_ai_input"
-        android:text="@string/fab_ai_input"
-        android:textColor="@color/white"
-        app:backgroundTint="@color/accent"
-        app:icon="@drawable/ic_add"
-        app:iconTint="@color/white" />
+        android:layout_gravity="bottom"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="18dp">
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fab"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:contentDescription="@string/fab_ai_input"
+            android:text="@string/fab_ai_input"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/accent"
+            app:icon="@drawable/ic_add"
+            app:iconTint="@color/white" />
+
+        <Space
+            android:layout_width="12dp"
+            android:layout_height="1dp" />
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fab_manual"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:contentDescription="@string/fab_manual"
+            android:text="@string/fab_manual"
+            android:textColor="@color/primary"
+            app:backgroundTint="@color/surface"
+            app:icon="@drawable/ic_add"
+            app:iconTint="@color/primary"
+            app:strokeColor="@color/primary"
+            app:strokeWidth="1dp" />
+    </LinearLayout>
 
 </FrameLayout>

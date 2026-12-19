@@ -1,6 +1,8 @@
 package com.sjm.deadlinekeeper;
 
 import android.Manifest;
+import android.app.DatePickerDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -19,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.sjm.deadlinekeeper.data.SettingsDao;
 import com.sjm.deadlinekeeper.data.TaskDao;
@@ -29,10 +32,14 @@ import com.sjm.deadlinekeeper.util.PlanEngine;
 import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity implements TaskAdapter.Listener {
 
@@ -41,6 +48,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     private static final String HOME_FILTER_OVERDUE = "overdue";
     private static final String HOME_FILTER_TODO = "todo";
     private static final String HOME_FILTER_DONE = "done";
+    private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA);
 
     private TaskDao taskDao;
     private SettingsDao settingsDao;
@@ -53,8 +61,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     private TextView headerHours;
     private ChipGroup filterChips;
     private TextView filterEmptyView;
+    private MaterialButton btnDateFilter;
+    private TextView tvDateClear;
+    private View aiTipCard;
+    private TextView aiTipTitle;
+    private TextView aiTipReason;
     private String sortMode = TaskDao.SORT_DUE;
     private String homeFilter = HOME_FILTER_ALL;
+    private LocalDate dateFilter = null;
     private int totalTasks = 0;
 
     @Override
@@ -77,6 +91,11 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         conflictBannerText = findViewById(R.id.conflict_banner_text);
         filterChips = findViewById(R.id.filter_chips);
         filterEmptyView = findViewById(R.id.filter_empty);
+        btnDateFilter = findViewById(R.id.btn_date_filter);
+        tvDateClear = findViewById(R.id.tv_date_clear);
+        aiTipCard = findViewById(R.id.ai_tip_card);
+        aiTipTitle = findViewById(R.id.ai_tip_title);
+        aiTipReason = findViewById(R.id.ai_tip_reason);
 
         homeFilter = settingsDao.get("home_filter", HOME_FILTER_ALL);
         filterChips.check(filterIdOf(homeFilter));
@@ -99,13 +118,24 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
             }
         });
 
+        btnDateFilter.setOnClickListener(v -> pickDate());
+        tvDateClear.setOnClickListener(v -> {
+            dateFilter = null;
+            updateDateUi();
+            reload();
+        });
+        updateDateUi();
+
         adapter = new TaskAdapter(this);
         recycler.setLayoutManager(new LinearLayoutManager(this));
         recycler.setAdapter(adapter);
 
-        View.OnClickListener add = v -> startActivity(new Intent(this, EditActivity.class));
-        findViewById(R.id.fab).setOnClickListener(add);
-        findViewById(R.id.empty_action).setOnClickListener(add);
+        // 主入口是 AI 录入：把群通知粘进来就能建任务；手填放在菜单和空状态的次按钮里
+        View.OnClickListener aiInput = v -> startActivity(new Intent(this, AiPasteActivity.class));
+        View.OnClickListener manualAdd = v -> startActivity(new Intent(this, EditActivity.class));
+        findViewById(R.id.fab).setOnClickListener(aiInput);
+        findViewById(R.id.empty_action).setOnClickListener(aiInput);
+        findViewById(R.id.empty_action_manual).setOnClickListener(manualAdd);
         findViewById(R.id.entry_today).setOnClickListener(v ->
                 startActivity(new Intent(this, TodayActivity.class)));
         findViewById(R.id.entry_week).setOnClickListener(v ->
@@ -139,22 +169,81 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         ReminderScheduler.reschedule(this);
     }
 
+    /** 选了具体某一天就只看那天到期的任务；不选就是全部。 */
+    private void pickDate() {
+        Calendar c = Calendar.getInstance();
+        if (dateFilter != null) {
+            c.set(dateFilter.getYear(), dateFilter.getMonthValue() - 1, dateFilter.getDayOfMonth());
+        }
+        DatePickerDialog dialog = new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+            dateFilter = LocalDate.of(year, month + 1, dayOfMonth);
+            updateDateUi();
+            reload();
+        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+        dialog.setTitle(getString(R.string.date_filter_title));
+        if (dateFilter != null) {
+            // 已经选过日期时给个"清除"，不用长按或再翻回去
+            dialog.setButton(DialogInterface.BUTTON_NEUTRAL, getString(R.string.date_filter_clear), (d, which) -> {
+                dateFilter = null;
+                updateDateUi();
+                reload();
+            });
+        }
+        dialog.show();
+    }
+
+    private void updateDateUi() {
+        if (dateFilter == null) {
+            btnDateFilter.setText(R.string.date_filter_pick);
+            tvDateClear.setVisibility(View.GONE);
+        } else {
+            btnDateFilter.setText(getString(R.string.date_filter_active, dateFilter.format(MD)));
+            tvDateClear.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void reload() {
-        List<Task> tasks = taskDao.listAll(sortMode);
+        List<Task> allTasks = taskDao.listAll(sortMode);
+
+        // 头部统计、冲突、AI 建议都看全部任务；列表内容才受日期筛选影响
+        int allTodo = 0;
+        int allMinutes = 0;
+        int allOverdue = 0;
+        for (Task t : allTasks) {
+            if (!t.isDone()) {
+                allTodo++;
+                allMinutes += t.estMinutes;
+                if (TimeUtils.isOverdue(t.dueAt, t.status)) {
+                    allOverdue++;
+                }
+            }
+        }
+        headerCount.setText(getString(R.string.header_count, allTodo));
+        headerHours.setText(getString(R.string.header_hours,
+                TimeUtils.minutesText(allMinutes), allOverdue));
+
+        List<Task> tasks = allTasks;
+        if (dateFilter != null) {
+            tasks = new ArrayList<>();
+            for (Task t : allTasks) {
+                if (TimeUtils.toLocal(t.dueAt).toLocalDate().equals(dateFilter)) {
+                    tasks.add(t);
+                }
+            }
+        }
+
+        showAiTip(allTasks);
 
         List<Task> overdue = new ArrayList<>();
         List<Task> todo = new ArrayList<>();
         List<Task> done = new ArrayList<>();
-        int minutes = 0;
         for (Task t : tasks) {
             if (t.isDone()) {
                 done.add(t);
             } else if (TimeUtils.isOverdue(t.dueAt, t.status)) {
                 overdue.add(t);
-                minutes += t.estMinutes;
             } else {
                 todo.add(t);
-                minutes += t.estMinutes;
             }
         }
         Collections.sort(done, new Comparator<Task>() {
@@ -190,11 +279,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         }
         adapter.submitSections(sections);
 
-        headerCount.setText(getString(R.string.header_count, overdue.size() + todo.size()));
-        headerHours.setText(getString(R.string.header_hours,
-                TimeUtils.minutesText(minutes), overdue.size()));
-
-        List<Conflict> conflicts = PlanEngine.detectConflicts(tasks);
+        List<Conflict> conflicts = PlanEngine.detectConflicts(allTasks);
         if (conflicts.isEmpty()) {
             conflictBanner.setVisibility(View.GONE);
         } else {
@@ -211,17 +296,34 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
             conflictBannerText.setText(getString(R.string.conflict_banner, conflicts.size(), overlap, stack));
         }
 
-        totalTasks = tasks.size();
-        boolean empty = tasks.isEmpty();
+        totalTasks = allTasks.size();
+        boolean empty = allTasks.isEmpty();
         boolean filterEmpty = !empty && adapter.getTaskCount() == 0;
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         if (filterEmpty) {
-            filterEmptyView.setText(filterEmptyRes);
+            if (dateFilter != null) {
+                filterEmptyView.setText(getString(R.string.date_filter_empty, dateFilter.format(MD)));
+            } else {
+                filterEmptyView.setText(filterEmptyRes);
+            }
             filterEmptyView.setVisibility(View.VISIBLE);
         } else {
             filterEmptyView.setVisibility(View.GONE);
         }
         recycler.setVisibility(empty || filterEmpty ? View.GONE : View.VISIBLE);
+    }
+
+    /** 首页顶部的 AI 建议卡片：按逾期、截止远近、优先级挑一件最该先做的。 */
+    private void showAiTip(List<Task> allTasks) {
+        Task tip = PlanEngine.recommendNext(allTasks);
+        if (tip == null || dateFilter != null) {
+            aiTipCard.setVisibility(View.GONE);
+            return;
+        }
+        aiTipCard.setVisibility(View.VISIBLE);
+        aiTipTitle.setText(getString(R.string.ai_tip_title, tip.title));
+        aiTipReason.setText(getString(R.string.ai_tip_reason, PlanEngine.adviceText(tip)));
+        aiTipCard.setOnClickListener(v -> onTaskClick(tip));
     }
 
     private int filterIdOf(String filter) {
@@ -250,28 +352,12 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
             startActivity(new Intent(this, SearchActivity.class));
             return true;
         }
-        if (id == R.id.action_ai_paste) {
-            startActivity(new Intent(this, AiPasteActivity.class));
-            return true;
-        }
-        if (id == R.id.action_stats) {
-            startActivity(new Intent(this, StatsActivity.class));
+        if (id == R.id.action_new_manual) {
+            startActivity(new Intent(this, EditActivity.class));
             return true;
         }
         if (id == R.id.action_ai_settings) {
             startActivity(new Intent(this, AiSettingsActivity.class));
-            return true;
-        }
-        if (id == R.id.action_today) {
-            startActivity(new Intent(this, TodayActivity.class));
-            return true;
-        }
-        if (id == R.id.action_week) {
-            startActivity(new Intent(this, WeekLoadActivity.class));
-            return true;
-        }
-        if (id == R.id.action_conflict) {
-            startActivity(new Intent(this, ConflictActivity.class));
             return true;
         }
         if (id == R.id.action_sort) {

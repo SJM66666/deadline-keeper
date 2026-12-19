@@ -173,6 +173,63 @@ public final class PlanEngine {
         return result;
     }
 
+    /**
+     * AI 建议：从没做完的任务里挑一件现在最该动手的。
+     * 先看拖延（已逾期优先），再看截止远近（24 小时 / 48 小时 / 7 天内），同档再比优先级。
+     */
+    public static Task recommendNext(List<Task> tasks) {
+        long now = System.currentTimeMillis();
+        Task best = null;
+        long bestScore = Long.MIN_VALUE;
+        for (Task t : tasks) {
+            if (t.isDone()) {
+                continue;
+            }
+            long score = scoreOf(t, now);
+            if (score > bestScore) {
+                bestScore = score;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    private static long scoreOf(Task t, long now) {
+        long rem = t.dueAt - now;
+        long hour = 3600_000L;
+        long score;
+        if (rem < 0) {
+            score = 1_000_000L + Math.min(-rem / hour, 500_000L);
+        } else if (rem <= 24 * hour) {
+            score = 60_000L;
+        } else if (rem <= 48 * hour) {
+            score = 40_000L;
+        } else if (rem <= 7 * 24 * hour) {
+            score = 20_000L;
+        } else {
+            score = 0L;
+        }
+        score += t.priority * 8_000L;
+        return score;
+    }
+
+    /** 给推荐任务配一句理由：还剩多久 + 优先级 + 预估耗时。 */
+    public static String adviceText(Task t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(TimeUtils.remainingText(t.dueAt));
+        if (t.priority == Task.PRIORITY_HIGH) {
+            sb.append(" · 优先级高");
+        } else if (t.priority == Task.PRIORITY_MID) {
+            sb.append(" · 优先级中");
+        } else {
+            sb.append(" · 优先级低");
+        }
+        if (t.estMinutes > 0) {
+            sb.append(" · 预估 ").append(TimeUtils.minutesText(t.estMinutes));
+        }
+        return sb.toString();
+    }
+
     private static String shortOf(Task t) {
         String s = t.title;
         return s.length() > 12 ? s.substring(0, 12) + "…" : s;

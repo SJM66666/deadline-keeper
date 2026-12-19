@@ -7,8 +7,10 @@
 
     <string name="empty_title">还没有任务</string>
     <string name="empty_desc">把课程通知里的截止时间先记下来，别靠脑子记。</string>
-    <string name="empty_action">添加第一条任务</string>
-    <string name="fab_add">新建任务</string>
+    <string name="empty_action">粘贴通知，AI 帮你记</string>
+    <string name="empty_action_manual">手动新建</string>
+    <string name="fab_add">AI 录入</string>
+    <string name="fab_ai_input">AI 录入</string>
 
     <string name="menu_sort">排序方式</string>
     <string name="menu_clear">清空全部数据</string>
@@ -62,7 +64,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">茂密DDL 0.4.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测；今日清单；本周负荷；关键词检索（含同义词联想）；本地通知提醒；粘贴一段群通知自动抽取任务；子任务拆解与估时；实际耗时与复盘统计；首次使用引导与示例数据；主页按逾期/待办/已完成筛选。\n\nAI 抽取与拆解可选配在线大模型（菜单「AI 设置」），不配或连不上时自动改用本地规则。所有数据保存在本机，不配在线模型时应用完全不联网。</string>
+    <string name="about_message">茂密DDL 0.5.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：AI 录入（粘贴群通知自动抽取任务，可选在线大模型）、AI 拆解与估时、首页 AI 建议、逾期/待办/已完成筛选、按截止日期筛选、两类排期冲突检测、今日清单、本周负荷、关键词检索（含同义词联想）、本地通知提醒、复盘统计、首次使用引导与示例数据。\n\nAI 是主流程的第一入口：点右下角「AI 录入」即可；手动新建在菜单里。不配在线模型时 AI 走本地规则，所有数据保存在本机。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>
@@ -138,7 +140,7 @@
     <string name="onboard_demo_ok">示例数据已载入，可以拿它试各种功能</string>
     <string name="onboard_demo_exists">已经载入过示例数据了</string>
     <string name="onboard_1_title">先把截止日期记下来</string>
-    <string name="onboard_1_desc">所有任务都在这一页：上面是已逾期，中间是待办，下面是已完成。点右下角加号新建，填任务内容和截止时间就够了。</string>
+    <string name="onboard_1_desc">所有任务都在这一页：可按全部 / 逾期 / 待办 / 已完成筛选，也能按具体截止日期只看某一天。点右下角「AI 录入」把群里的通知粘进来，是最省事的记法；想手填就用右上角菜单里的「手动新建任务」。</string>
     <string name="onboard_2_title">粘贴一段通知，自动变任务</string>
     <string name="onboard_2_desc">群里的通知直接复制过来，AI 会认出「哪天交、哪门课、大概要花多久」，你确认一下再导入。认不出来的句子会跳过，不会乱建任务。</string>
     <string name="onboard_3_title">大任务可以拆开做</string>
@@ -198,9 +200,9 @@
 
     <string name="menu_ai_settings">AI 设置</string>
     <string name="title_ai_settings">AI 设置（可选）</string>
-    <string name="ai_settings_desc">填了就能用在线大模型抽取群通知、拆解任务和估时；不填或连不上时自动改用本地规则，功能照样能用。配置只存在本机，接口需为 OpenAI 兼容格式。</string>
-    <string name="ai_field_base">接口地址（如 https://api.openai.com/v1）</string>
-    <string name="ai_field_model">模型名（如 gpt-4o-mini）</string>
+    <string name="ai_settings_desc">填好后 AI 抽取和拆解会优先走在线大模型；不填或连不上时自动改用本地规则，功能照样能用。接口需为 OpenAI 兼容格式，配置只存在本机。下面文本框里已是常用示例，换成你自己的地址、模型和 Key 即可。</string>
+    <string name="ai_field_base">接口地址</string>
+    <string name="ai_field_model">模型名</string>
     <string name="ai_field_key">API Key（只存在本机）</string>
     <string name="ai_save">保存配置</string>
     <string name="ai_clear">清除配置</string>
@@ -217,4 +219,15 @@
     <string name="ai_fallback">在线 AI 没连上（%1$s），已改用本地规则</string>
     <string name="ai_fallback_empty">在线 AI 返回的内容读不懂，已改用本地规则</string>
     <string name="ai_fallback_net">网络不可用</string>
+
+    <!-- v0.5 -->
+    <string name="menu_new_manual">手动新建任务</string>
+    <string name="date_filter_pick">选择截止日期</string>
+    <string name="date_filter_active">截止 %1$s</string>
+    <string name="date_filter_clear">清除日期</string>
+    <string name="date_filter_empty">%1$s 没有到期的任务</string>
+    <string name="date_filter_title">只看哪一天到期的任务</string>
+    <string name="ai_tip_label">AI 建议</string>
+    <string name="ai_tip_title">先做：%1$s</string>
+    <string name="ai_tip_reason">%1$s · 点开直接做</string>
 </resources>

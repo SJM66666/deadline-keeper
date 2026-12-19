@@ -16,7 +16,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -31,24 +30,50 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 在线大模型接入：任何 OpenAI 兼容的 /chat/completions 接口都能用（云端服务或自建网关）。
- * AI 功能必须联网：没有网络时由调用方提示用户手动新建，不再静默降级到本地规则。
- * 支持文字抽取、图片识别抽取（多模态）和任务拆解三种能力。
+ * 在线大模型接入：任何 OpenAI 兼容的 /chat/completions 接口都能用。
+ * AI 功能必须联网；没有网络时由调用方提示用户手动新建。
+ * 支持文字抽取、图片识别抽取（多模态）和任务拆解，并提供连接自检。
  */
 public final class RemoteAi {
 
-    public static final String DEFAULT_BASE = "https://api.openai.com/v1";
-    public static final String DEFAULT_MODEL = "gpt-4o-mini";
+    public static final String DEFAULT_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+    public static final String DEFAULT_MODEL = "qwen-vl-max";
 
-    private static final int CONNECT_TIMEOUT_MS = 10000;
-    private static final int READ_TIMEOUT_MS = 30000;
-    private static final int READ_TIMEOUT_IMAGE_MS = 60000;
+    private static final int CONNECT_TIMEOUT_MS = 15000;
+    private static final int READ_TIMEOUT_MS = 60000;
+    private static final int READ_TIMEOUT_IMAGE_MS = 90000;
+    private static final int READ_TIMEOUT_TEST_MS = 20000;
+    private static final int MAX_ATTEMPTS = 2;
 
     private static final String KEY_BASE = "ai_base";
     private static final String KEY_MODEL = "ai_model";
     private static final String KEY_KEY = "ai_key";
 
     private static final DateTimeFormatter DUE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    /** 常用 OpenAI 兼容服务：国内可直接访问的放前面；vision 表示支持图片输入。 */
+    public static final Preset[] PRESETS = new Preset[]{
+            new Preset("阿里百炼·通义", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-vl-max", true),
+            new Preset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", false),
+            new Preset("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4v-flash", true),
+            new Preset("Kimi", "https://api.moonshot.cn/v1", "moonshot-v1-8k", false),
+            new Preset("OpenAI", DEFAULT_BASE, DEFAULT_MODEL, true)
+    };
+
+    /** 一组预设的服务信息。 */
+    public static class Preset {
+        public final String name;
+        public final String base;
+        public final String model;
+        public final boolean vision;
+
+        Preset(String name, String base, String model, boolean vision) {
+            this.name = name;
+            this.base = base;
+            this.model = model;
+            this.vision = vision;
+        }
+    }
 
     /** 配置仅在内存里流转，落盘只在用户点保存时发生。 */
     public static class Config {
@@ -171,6 +196,20 @@ public final class RemoteAi {
         return items;
     }
 
+    /** 用一句最短的请求验证地址、模型名和 Key 是否可用，返回耗时毫秒；失败抛异常。 */
+    public static long test(Config cfg) throws Exception {
+        JSONObject payload = new JSONObject();
+        payload.put("model", cfg.model);
+        payload.put("temperature", 0);
+        payload.put("max_tokens", 8);
+        JSONArray messages = new JSONArray();
+        messages.put(new JSONObject().put("role", "user").put("content", "只回复两个字：正常"));
+        payload.put("messages", messages);
+        long start = System.currentTimeMillis();
+        post(cfg, chatUrl(cfg), payload.toString(), READ_TIMEOUT_TEST_MS, 1);
+        return System.currentTimeMillis() - start;
+    }
+
     // ---------------- 提示词与结果解析 ----------------
 
     private static String buildExtractSystem() {
@@ -235,7 +274,7 @@ public final class RemoteAi {
         messages.put(new JSONObject().put("role", "user").put("content", userContent));
         payload.put("messages", messages);
 
-        String body = post(cfg, chatUrl(cfg), payload.toString(), readTimeoutMs);
+        String body = post(cfg, chatUrl(cfg), payload.toString(), readTimeoutMs, MAX_ATTEMPTS);
         JSONObject root = new JSONObject(body);
         JSONArray choices = root.optJSONArray("choices");
         if (choices == null || choices.length() == 0) {
@@ -263,7 +302,38 @@ public final class RemoteAi {
         return base + "/chat/completions";
     }
 
-    private static String post(Config cfg, String url, String json, int readTimeoutMs) throws Exception {
+    /** 网络层抖动时自动重试一次；HTTP 4xx/5xx 不重试，直接报原因。 */
+    private static String post(Config cfg, String url, String json, int readTimeoutMs, int maxAttempts)
+            throws Exception {
+        IOException last = null;
+        int attempts = Math.max(1, maxAttempts);
+        for (int i = 1; i <= attempts; i++) {
+            try {
+                return postOnce(cfg, url, json, readTimeoutMs);
+            } catch (Retryable e) {
+                last = e.detail;
+                if (i < attempts) {
+                    try {
+                        Thread.sleep(1200L);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }
+        }
+        throw last == null ? new IOException("请求失败") : last;
+    }
+
+    /** 可重试的网络异常包装。 */
+    private static class Retryable extends Exception {
+        final IOException detail;
+
+        Retryable(IOException detail) {
+            this.detail = detail;
+        }
+    }
+
+    private static String postOnce(Config cfg, String url, String json, int readTimeoutMs) throws Exception {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -274,35 +344,51 @@ public final class RemoteAi {
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Authorization", "Bearer " + cfg.apiKey.trim());
 
+            try {
+                conn.connect();
+            } catch (java.net.SocketTimeoutException e) {
+                throw new Retryable(new IOException("连接接口地址超时（" + (CONNECT_TIMEOUT_MS / 1000)
+                        + " 秒）。国内网络通常连不上 api.openai.com，请在「AI 设置」换成国内可访问的服务"));
+            } catch (java.net.UnknownHostException e) {
+                throw new Retryable(new IOException("域名解析失败，请检查接口地址是否写对、网络是否正常"));
+            } catch (java.net.ConnectException e) {
+                throw new Retryable(new IOException("连不上服务器，请检查接口地址是否正确"));
+            }
+
             byte[] data = json.getBytes(StandardCharsets.UTF_8);
-            try (OutputStream os = conn.getOutputStream()) {
+            try (java.io.OutputStream os = conn.getOutputStream()) {
                 os.write(data);
                 os.flush();
             }
 
-            int code = conn.getResponseCode();
+            int code;
+            try {
+                code = conn.getResponseCode();
+            } catch (java.net.SocketTimeoutException e) {
+                throw new Retryable(new IOException("模型响应超时（" + (readTimeoutMs / 1000)
+                        + " 秒）。网络较慢或模型在排队，可以重试，或换一个更快的模型"));
+            }
             InputStream is = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
-            String body = is == null ? "" : readAll(is);
+            String body;
+            try {
+                body = is == null ? "" : readAll(is);
+            } catch (java.net.SocketTimeoutException e) {
+                throw new Retryable(new IOException("读取返回内容超时（" + (readTimeoutMs / 1000) + " 秒），请重试"));
+            }
 
             if (code == 401 || code == 403) {
-                throw new IOException("Key 不对或没有权限（HTTP " + code + "）");
+                throw new IOException("Key 不对或没有权限（HTTP " + code + "），请到「AI 设置」核对 API Key");
             }
             if (code == 404) {
-                throw new IOException("接口地址或模型名不对（HTTP 404）");
+                throw new IOException("接口地址或模型名不对（HTTP 404），请用「测试连接」核对");
             }
             if (code == 429) {
-                throw new IOException("请求太频繁或额度不足（HTTP 429）");
+                throw new IOException("请求太频繁或额度不足（HTTP 429），稍后再试或检查账户余额");
             }
             if (code < 200 || code >= 300) {
-                throw new IOException("HTTP " + code);
+                throw new IOException("服务返回 HTTP " + code);
             }
             return body;
-        } catch (java.net.SocketTimeoutException e) {
-            throw new IOException("请求超时");
-        } catch (java.net.UnknownHostException e) {
-            throw new IOException("网络不可用或域名解析失败");
-        } catch (java.net.ConnectException e) {
-            throw new IOException("连不上服务器");
         } finally {
             if (conn != null) {
                 conn.disconnect();

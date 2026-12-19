@@ -1,30 +1,28 @@
 package com.sjm.deadlinekeeper;
 
-import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.sjm.deadlinekeeper.data.CourseDao;
 import com.sjm.deadlinekeeper.data.TaskDao;
-import com.sjm.deadlinekeeper.model.Course;
 import com.sjm.deadlinekeeper.model.Task;
+import com.sjm.deadlinekeeper.ui.DuePickerDialog;
+import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.List;
-import java.util.Locale;
 
 public class EditActivity extends AppCompatActivity {
 
@@ -32,17 +30,17 @@ public class EditActivity extends AppCompatActivity {
     private static final long NO_ID = -1L;
 
     private TaskDao taskDao;
+    private CourseDao courseDao;
     private long taskId = NO_ID;
     private long dueAt = 0L;
     private Task editing;
-    private final List<Course> courses = new ArrayList<>();
 
     private TextInputLayout tilTitle;
-    private TextInputLayout tilEst;
     private TextInputEditText etTitle;
+    private MaterialAutoCompleteTextView etCourse;
+    private ChipGroup chipPriority;
     private TextInputEditText etEst;
     private TextInputEditText etNote;
-    private Spinner spinnerCourse;
     private MaterialButton btnDue;
 
     @Override
@@ -51,6 +49,7 @@ public class EditActivity extends AppCompatActivity {
         setContentView(R.layout.activity_edit);
 
         taskDao = new TaskDao(this);
+        courseDao = new CourseDao(this);
         taskId = getIntent().getLongExtra(EXTRA_ID, NO_ID);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
@@ -61,15 +60,20 @@ public class EditActivity extends AppCompatActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
 
         tilTitle = findViewById(R.id.til_title);
-        tilEst = findViewById(R.id.til_est);
         etTitle = findViewById(R.id.et_title);
+        etCourse = findViewById(R.id.et_course);
+        chipPriority = findViewById(R.id.chip_priority);
         etEst = findViewById(R.id.et_est);
         etNote = findViewById(R.id.et_note);
-        spinnerCourse = findViewById(R.id.spinner_course);
         btnDue = findViewById(R.id.btn_due);
 
-        bindCourses();
-        btnDue.setOnClickListener(v -> pickDue());
+        bindCourseSuggestions();
+        chipPriority.check(R.id.chip_mid);
+
+        btnDue.setOnClickListener(v -> DuePickerDialog.show(this, dueAt, millis -> {
+            dueAt = millis;
+            updateDueText();
+        }));
         findViewById(R.id.btn_save).setOnClickListener(v -> save());
         findViewById(R.id.btn_cancel).setOnClickListener(v -> finish());
 
@@ -88,13 +92,13 @@ public class EditActivity extends AppCompatActivity {
         updateDueText();
     }
 
-    private void bindCourses() {
-        courses.clear();
-        courses.addAll(new CourseDao(this).listAll());
-        ArrayAdapter<Course> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, courses);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerCourse.setAdapter(adapter);
+    /** 课程名可以自己敲，输入时把已有课程作为候选提示，敲完没匹配的就新建。 */
+    private void bindCourseSuggestions() {
+        List<String> names = courseDao.listNames();
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_dropdown_item_1line, new ArrayList<>(names));
+        etCourse.setAdapter(adapter);
+        etCourse.setThreshold(1);
     }
 
     private void fillForm(Task task) {
@@ -103,34 +107,15 @@ public class EditActivity extends AppCompatActivity {
             etEst.setText(String.valueOf(task.estMinutes));
         }
         etNote.setText(task.note);
+        etCourse.setText(task.courseName, false);
         dueAt = task.dueAt;
-        for (int i = 0; i < courses.size(); i++) {
-            if (courses.get(i).id == task.courseId) {
-                spinnerCourse.setSelection(i);
-                break;
-            }
+        if (task.priority == Task.PRIORITY_HIGH) {
+            chipPriority.check(R.id.chip_high);
+        } else if (task.priority == Task.PRIORITY_LOW) {
+            chipPriority.check(R.id.chip_low);
+        } else {
+            chipPriority.check(R.id.chip_mid);
         }
-    }
-
-    private void pickDue() {
-        final Calendar base = Calendar.getInstance();
-        if (dueAt > 0) {
-            base.setTimeInMillis(dueAt);
-        }
-        new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
-            final Calendar picked = Calendar.getInstance();
-            picked.set(Calendar.YEAR, year);
-            picked.set(Calendar.MONTH, month);
-            picked.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-            new TimePickerDialog(EditActivity.this, (timeView, hour, minute) -> {
-                picked.set(Calendar.HOUR_OF_DAY, hour);
-                picked.set(Calendar.MINUTE, minute);
-                picked.set(Calendar.SECOND, 0);
-                picked.set(Calendar.MILLISECOND, 0);
-                dueAt = picked.getTimeInMillis();
-                updateDueText();
-            }, base.get(Calendar.HOUR_OF_DAY), base.get(Calendar.MINUTE), true).show();
-        }, base.get(Calendar.YEAR), base.get(Calendar.MONTH), base.get(Calendar.DAY_OF_MONTH)).show();
     }
 
     private void updateDueText() {
@@ -139,6 +124,17 @@ public class EditActivity extends AppCompatActivity {
         } else {
             btnDue.setText(R.string.btn_pick_due);
         }
+    }
+
+    private int selectedPriority() {
+        int checked = chipPriority.getCheckedChipId();
+        if (checked == R.id.chip_high) {
+            return Task.PRIORITY_HIGH;
+        }
+        if (checked == R.id.chip_low) {
+            return Task.PRIORITY_LOW;
+        }
+        return Task.PRIORITY_MID;
     }
 
     private void save() {
@@ -163,22 +159,15 @@ public class EditActivity extends AppCompatActivity {
                 est = 0;
             }
         }
-        if (est < 0) {
-            est = 0;
-        }
-        if (est > 6000) {
-            est = 6000;
-        }
+        est = Math.max(0, Math.min(est, 6000));
 
         Task task = editing == null ? new Task() : editing;
         task.title = title;
         task.dueAt = dueAt;
         task.estMinutes = est;
         task.note = textOf(etNote);
-        int pos = spinnerCourse.getSelectedItemPosition();
-        if (pos >= 0 && pos < courses.size()) {
-            task.courseId = courses.get(pos).id;
-        }
+        task.priority = selectedPriority();
+        task.courseId = courseDao.findOrCreate(textOf(etCourse));
 
         try {
             if (editing == null) {
@@ -186,6 +175,7 @@ public class EditActivity extends AppCompatActivity {
             } else {
                 taskDao.update(task);
             }
+            ReminderScheduler.reschedule(this);
             Toast.makeText(this, R.string.toast_saved, Toast.LENGTH_SHORT).show();
             finish();
         } catch (Exception e) {
@@ -193,12 +183,7 @@ public class EditActivity extends AppCompatActivity {
         }
     }
 
-    private String textOf(TextInputEditText view) {
+    private String textOf(TextView view) {
         return view.getText() == null ? "" : view.getText().toString().trim();
-    }
-
-    @SuppressWarnings("unused")
-    private String hoursText(int minutes) {
-        return String.format(Locale.CHINA, "%.1f 小时", minutes / 60f);
     }
 }

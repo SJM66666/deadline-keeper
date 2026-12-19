@@ -59,5 +59,55 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">茂密DDL 0.1.1\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间提醒你先做哪件。\n\n第一版功能：任务的新增、编辑、删除、完成标记；本地 SQLite 存储；空状态与表单校验提示。\n\n所有数据保存在本机，应用不联网。</string>
+    <string name="about_message">茂密DDL 0.2.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测（工时重叠、同日堆叠）；今日清单；本周负荷；关键词检索；本地通知提醒；本地 SQLite 存储。\n\n所有数据保存在本机，应用不联网。</string>
+
+    <string name="label_course_free">课程（可不填）</string>
+    <string name="course_helper">直接输入课程名，也可以留空</string>
+    <string name="label_priority">优先级</string>
+    <string name="priority_low">低</string>
+    <string name="priority_mid">中</string>
+    <string name="priority_high">高</string>
+    <string name="sort_priority">按优先级</string>
+
+    <string name="pick_step_date">第一步：选择日期</string>
+    <string name="pick_step_time">第二步：选择时间，选错日期可以点上一步退回</string>
+    <string name="pick_prev">上一步</string>
+    <string name="pick_next">下一步</string>
+
+    <string name="entry_today">今日清单</string>
+    <string name="entry_week">本周负荷</string>
+    <string name="title_today">今日清单</string>
+    <string name="title_week_load">本周负荷</string>
+    <string name="title_conflict">排期冲突</string>
+    <string name="title_search">检索任务</string>
+    <string name="action_search">检索</string>
+
+    <string name="today_empty">今天没有到期的任务，也没有逾期项。\n去主界面看看后面几天吧。</string>
+    <string name="today_clear">今天没有未完成的活，松口气。</string>
+    <string name="today_subtitle">%1$d 件待办 · 累计 %2$s</string>
+    <string name="today_overdue">其中 %1$d 件已逾期</string>
+
+    <string name="conflict_banner">%1$d 处排期冲突：工时重叠 %2$d 处、同日堆叠 %3$d 处</string>
+    <string name="conflict_check">查看</string>
+    <string name="conflict_summary">共 %1$d 处冲突。标签区分类型，点卡片进入对应任务。</string>
+    <string name="conflict_rule_note">两类规则都查过了：① 工时重叠——两件事的预计工作时间段相交；② 同日堆叠——同一天到期 3 项以上，或同一天同一门课 2 项以上。</string>
+    <string name="conflict_none">当前没有排期冲突。任务一多，这里会自动列出来。</string>
+    <string name="week_load_note">负荷按「截止时间之前要投入的预估工时」算到每一天，一天上限按 4 小时计。红色的天说明当天排不下，可以把任务提前开工或调整截止时间。</string>
+
+    <string name="search_hint">搜标题、备注、课程名，空格分隔多个关键词</string>
+    <string name="search_all">全部</string>
+    <string name="search_todo">待办</string>
+    <string name="search_done">已完成</string>
+    <string name="search_overdue">逾期</string>
+    <string name="search_empty">没有匹配的任务。\n换个关键词试试，或者切到「全部」看看。</string>
+    <string name="search_count">找到 %1$d 条</string>
+    <string name="search_count_all">共 %1$d 条任务</string>
+    <string name="search_count_widened">没有全部命中的结果，已放宽为任一关键词：%1$d 条（关键词：%2$s）</string>
+
+    <string name="menu_remind">提醒设置</string>
+    <string name="remind_on">开启提醒</string>
+    <string name="remind_off">关闭提醒</string>
+    <string name="remind_desc">开启后：截止前 2 小时、到截止时间各提醒一次，每天早上 8 点汇总当天任务。</string>
+    <string name="remind_enabled">提醒已开启</string>
+    <string name="remind_disabled">提醒已关闭</string>
 </resources>

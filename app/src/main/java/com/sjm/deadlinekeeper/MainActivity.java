@@ -1,6 +1,9 @@
 package com.sjm.deadlinekeeper;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -10,25 +13,33 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.sjm.deadlinekeeper.data.SettingsDao;
 import com.sjm.deadlinekeeper.data.TaskDao;
+import com.sjm.deadlinekeeper.model.Conflict;
 import com.sjm.deadlinekeeper.model.Task;
 import com.sjm.deadlinekeeper.ui.TaskAdapter;
+import com.sjm.deadlinekeeper.util.PlanEngine;
+import com.sjm.deadlinekeeper.util.ReminderScheduler;
 import com.sjm.deadlinekeeper.util.TimeUtils;
 
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity implements TaskAdapter.Listener {
 
+    private static final int REQ_NOTIFY = 100;
+
     private TaskDao taskDao;
     private SettingsDao settingsDao;
     private TaskAdapter adapter;
     private RecyclerView recycler;
     private View emptyView;
+    private View conflictBanner;
+    private TextView conflictBannerText;
     private TextView headerCount;
     private TextView headerHours;
     private String sortMode = TaskDao.SORT_DUE;
@@ -49,6 +60,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         headerHours = findViewById(R.id.header_hours);
         recycler = findViewById(R.id.recycler);
         emptyView = findViewById(R.id.empty_view);
+        conflictBanner = findViewById(R.id.conflict_banner);
+        conflictBannerText = findViewById(R.id.conflict_banner_text);
 
         adapter = new TaskAdapter(this);
         recycler.setLayoutManager(new LinearLayoutManager(this));
@@ -57,12 +70,31 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         View.OnClickListener add = v -> startActivity(new Intent(this, EditActivity.class));
         findViewById(R.id.fab).setOnClickListener(add);
         findViewById(R.id.empty_action).setOnClickListener(add);
+        findViewById(R.id.entry_today).setOnClickListener(v ->
+                startActivity(new Intent(this, TodayActivity.class)));
+        findViewById(R.id.entry_week).setOnClickListener(v ->
+                startActivity(new Intent(this, WeekLoadActivity.class)));
+        conflictBanner.setOnClickListener(v ->
+                startActivity(new Intent(this, ConflictActivity.class)));
+
+        askNotificationPermission();
+    }
+
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         reload();
+        ReminderScheduler.reschedule(this);
     }
 
     private void reload() {
@@ -85,6 +117,23 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
         headerCount.setText(getString(R.string.header_count, todo));
         headerHours.setText(getString(R.string.header_hours, TimeUtils.minutesText(minutes), overdue));
 
+        List<Conflict> conflicts = PlanEngine.detectConflicts(tasks);
+        if (conflicts.isEmpty()) {
+            conflictBanner.setVisibility(View.GONE);
+        } else {
+            int overlap = 0;
+            int stack = 0;
+            for (Conflict c : conflicts) {
+                if (c.isOverlap()) {
+                    overlap++;
+                } else {
+                    stack++;
+                }
+            }
+            conflictBanner.setVisibility(View.VISIBLE);
+            conflictBannerText.setText(getString(R.string.conflict_banner, conflicts.size(), overlap, stack));
+        }
+
         boolean empty = tasks.isEmpty();
         emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
@@ -99,8 +148,28 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
+        if (id == R.id.action_search) {
+            startActivity(new Intent(this, SearchActivity.class));
+            return true;
+        }
+        if (id == R.id.action_today) {
+            startActivity(new Intent(this, TodayActivity.class));
+            return true;
+        }
+        if (id == R.id.action_week) {
+            startActivity(new Intent(this, WeekLoadActivity.class));
+            return true;
+        }
+        if (id == R.id.action_conflict) {
+            startActivity(new Intent(this, ConflictActivity.class));
+            return true;
+        }
         if (id == R.id.action_sort) {
             chooseSort();
+            return true;
+        }
+        if (id == R.id.action_remind) {
+            chooseReminder();
             return true;
         }
         if (id == R.id.action_clear) {
@@ -115,15 +184,39 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
     }
 
     private void chooseSort() {
-        final String[] options = {getString(R.string.sort_due), getString(R.string.sort_course)};
-        int checked = TaskDao.SORT_COURSE.equals(sortMode) ? 1 : 0;
+        final String[] options = {getString(R.string.sort_due), getString(R.string.sort_course),
+                getString(R.string.sort_priority)};
+        int checked = TaskDao.SORT_COURSE.equals(sortMode) ? 1
+                : (TaskDao.SORT_PRIORITY.equals(sortMode) ? 2 : 0);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.menu_sort)
                 .setSingleChoiceItems(options, checked, (dialog, which) -> {
-                    sortMode = which == 1 ? TaskDao.SORT_COURSE : TaskDao.SORT_DUE;
+                    if (which == 1) {
+                        sortMode = TaskDao.SORT_COURSE;
+                    } else if (which == 2) {
+                        sortMode = TaskDao.SORT_PRIORITY;
+                    } else {
+                        sortMode = TaskDao.SORT_DUE;
+                    }
                     settingsDao.put("sort", sortMode);
                     dialog.dismiss();
                     reload();
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void chooseReminder() {
+        final boolean enabled = ReminderScheduler.isEnabled(this);
+        final String[] options = {getString(R.string.remind_on), getString(R.string.remind_off)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.menu_remind)
+                .setMessage(R.string.remind_desc)
+                .setSingleChoiceItems(options, enabled ? 0 : 1, (dialog, which) -> {
+                    ReminderScheduler.setEnabled(this, which == 0);
+                    dialog.dismiss();
+                    Toast.makeText(this, which == 0 ? R.string.remind_enabled : R.string.remind_disabled,
+                            Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.btn_cancel, null)
                 .show();
@@ -140,6 +233,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
                 .setNegativeButton(R.string.btn_cancel, null)
                 .setPositiveButton(R.string.btn_confirm, (dialog, which) -> {
                     taskDao.deleteAll();
+                    ReminderScheduler.reschedule(this);
                     reload();
                     Toast.makeText(this, R.string.toast_cleared, Toast.LENGTH_SHORT).show();
                 })
@@ -171,6 +265,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
                 .setItems(new String[]{toggle, getString(R.string.action_delete)}, (dialog, which) -> {
                     if (which == 0) {
                         taskDao.setStatus(task.id, task.isDone() ? Task.STATUS_TODO : Task.STATUS_DONE);
+                        ReminderScheduler.reschedule(this);
                         reload();
                     } else {
                         confirmDelete(task);
@@ -186,6 +281,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.Liste
                 .setNegativeButton(R.string.btn_cancel, null)
                 .setPositiveButton(R.string.btn_delete, (dialog, which) -> {
                     taskDao.delete(task.id);
+                    ReminderScheduler.reschedule(this);
                     reload();
                     Toast.makeText(this, R.string.toast_deleted, Toast.LENGTH_SHORT).show();
                 })

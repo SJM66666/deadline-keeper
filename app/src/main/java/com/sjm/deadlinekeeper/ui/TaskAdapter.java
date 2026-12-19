@@ -64,6 +64,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskHolder> {
         private final TextView title;
         private final TextView meta;
         private final TextView badge;
+        private final TextView priority;
 
         TaskHolder(@NonNull View itemView) {
             super(itemView);
@@ -71,6 +72,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskHolder> {
             title = itemView.findViewById(R.id.task_title);
             meta = itemView.findViewById(R.id.task_meta);
             badge = itemView.findViewById(R.id.task_badge);
+            priority = itemView.findViewById(R.id.task_priority);
         }
 
         void bind(final Task task) {
@@ -90,6 +92,21 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskHolder> {
             meta.setText(courseName
                     + " · " + TimeUtils.formatDateTime(task.dueAt)
                     + " · " + TimeUtils.minutesText(task.estMinutes));
+
+            int priorityColor;
+            if (task.priority == Task.PRIORITY_HIGH) {
+                priorityColor = ctx.getColor(R.color.danger);
+            } else if (task.priority == Task.PRIORITY_LOW) {
+                priorityColor = ctx.getColor(R.color.text_hint);
+            } else {
+                priorityColor = ctx.getColor(R.color.accent_dark);
+            }
+            priority.setText(task.priorityText());
+            priority.setTextColor(priorityColor);
+            GradientDrawable priorityBg = new GradientDrawable();
+            priorityBg.setCornerRadius(itemView.getResources().getDisplayMetrics().density * 4f);
+            priorityBg.setColor(ColorUtils.setAlphaComponent(priorityColor, 28));
+            priority.setBackground(priorityBg);
 
             int color;
             String text;

@@ -24,6 +24,9 @@
     <string name="label_course">课程</string>
     <string name="label_due">截止时间</string>
     <string name="label_est">预估耗时（分钟）</string>
+    <string name="ai_est_btn">不知道填多少？按任务名估一个</string>
+    <string name="ai_est_done">按任务名估了「%1$s」，可以直接改</string>
+    <string name="ai_est_need_title">先写个任务内容，才好估</string>
     <string name="label_note">备注</string>
     <string name="label_remain">剩余</string>
     <string name="label_status">状态</string>
@@ -59,7 +62,7 @@
     <string name="status_todo">未完成</string>
     <string name="remain_finished">已完成，不用再管</string>
 
-    <string name="about_message">茂密DDL 0.2.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测（工时重叠、同日堆叠）；今日清单；本周负荷；关键词检索；本地通知提醒；本地 SQLite 存储。\n\n所有数据保存在本机，应用不联网。</string>
+    <string name="about_message">茂密DDL 0.3.0\n\n把课程任务、社团材料和团务工作收进一个本地清单，按截止时间和优先级提醒你先做哪件。\n\n当前功能：任务的新增、编辑、删除、完成标记；课程名自由填写；优先级；两类排期冲突检测；今日清单；本周负荷；关键词检索（含同义词联想）；本地通知提醒；粘贴一段群通知自动抽取任务；子任务拆解与估时；实际耗时与复盘统计；首次使用引导与示例数据。\n\n所有数据保存在本机，应用不联网，抽取和拆解都在本地规则里完成。</string>
 
     <string name="label_course_free">课程（可不填）</string>
     <string name="course_helper">直接输入课程名，也可以留空</string>
@@ -110,4 +113,77 @@
     <string name="remind_desc">开启后：截止前 2 小时、到截止时间各提醒一次，每天早上 8 点汇总当天任务。</string>
     <string name="remind_enabled">提醒已开启</string>
     <string name="remind_disabled">提醒已关闭</string>
+
+    <!-- v0.3 -->
+    <string name="entry_stats">复盘统计</string>
+    <string name="title_stats">复盘统计</string>
+    <string name="action_ai_paste">AI 粘贴抽取</string>
+    <string name="title_ai_paste">粘贴一段通知</string>
+
+    <string name="section_overdue">已逾期</string>
+    <string name="section_todo">待办</string>
+    <string name="section_done">已完成</string>
+    <string name="section_count">%1$d 项</string>
+    <string name="section_overdue_hint">这些已经过期了，先处理或改截止时间</string>
+
+    <string name="search_suggest">猜你要找：%1$s</string>
+    <string name="search_synonyms">已联想同义词：%1$s</string>
+
+    <string name="onboard_skip">跳过</string>
+    <string name="onboard_prev">上一步</string>
+    <string name="onboard_next">下一步</string>
+    <string name="onboard_start">开始使用</string>
+    <string name="onboard_step">%1$d / %2$d</string>
+    <string name="onboard_demo">载入示例数据</string>
+    <string name="onboard_demo_ok">示例数据已载入，可以拿它试各种功能</string>
+    <string name="onboard_demo_exists">已经载入过示例数据了</string>
+    <string name="onboard_1_title">先把截止日期记下来</string>
+    <string name="onboard_1_desc">所有任务都在这一页：上面是已逾期，中间是待办，下面是已完成。点右下角加号新建，填任务内容和截止时间就够了。</string>
+    <string name="onboard_2_title">粘贴一段通知，自动变任务</string>
+    <string name="onboard_2_desc">群里的通知直接复制过来，AI 会认出「哪天交、哪门课、大概要花多久」，你确认一下再导入。认不出来的句子会跳过，不会乱建任务。</string>
+    <string name="onboard_3_title">大任务可以拆开做</string>
+    <string name="onboard_3_desc">作业、报告、课程设计这类活，点详情页的「AI 拆解」会拆成几条子任务并给出估时，一条条勾掉比盯着一个截止时间轻松。</string>
+    <string name="onboard_4_title">做完以后看看统计</string>
+    <string name="onboard_4_desc">记下实际花了多久，复盘页会告诉你估时准不准、哪门课拖得最久。数据只存在本机，不联网也能用。</string>
+
+    <string name="ai_paste_hint">把群通知、课程群消息整段粘进来</string>
+    <string name="ai_paste_helper">支持「9月12日晚上8点前交」「明天下午三点」「下周三」这类写法</string>
+    <string name="ai_paste_run">开始抽取</string>
+    <string name="ai_paste_sample">填一段示例</string>
+    <string name="ai_paste_found">认出 %1$d 条，勾选后导入</string>
+    <string name="ai_paste_none">这段里没认出像任务的内容。换一段，或点「填一段示例」看看能认出什么。</string>
+    <string name="ai_paste_empty">先粘一段内容再抽取</string>
+    <string name="ai_paste_import">导入所选（%1$d）</string>
+    <string name="ai_paste_imported">已导入 %1$d 条</string>
+    <string name="ai_paste_skipped">有 %1$d 条和已有任务重复，已跳过</string>
+    <string name="ai_paste_nothing_selected">没有勾选任何一条</string>
+    <string name="ai_paste_source">原文</string>
+    <string name="ai_paste_no_due">没写日期，按明天 22:00 算</string>
+
+    <string name="label_actual">实际耗时</string>
+    <string name="actual_unset">还没记录</string>
+    <string name="btn_record_actual">记录实际耗时</string>
+    <string name="btn_ai_break">AI 拆解成子任务</string>
+    <string name="label_subtask">子任务</string>
+    <string name="subtask_none">还没有子任务。点下面的按钮，按任务类型拆成几步。</string>
+    <string name="subtask_progress">%1$d / %2$d 已完成 · 合计 %3$s</string>
+    <string name="subtask_confirm">会按当前任务名和预估耗时重新拆一遍，已有的子任务会被替换。</string>
+    <string name="subtask_done_all">子任务全部勾完了，可以把整个任务标记为完成</string>
+    <string name="actual_dialog_title">实际花了多少分钟</string>
+    <string name="actual_saved">已记下实际耗时</string>
+
+    <string name="stats_overall">完成情况</string>
+    <string name="stats_done_rate">完成率 %1$d%%</string>
+    <string name="stats_numbers">共 %1$d 项 · 已完成 %2$d · 待办 %3$d · 逾期 %4$d</string>
+    <string name="stats_week">近 7 天完成 %1$d 项</string>
+    <string name="stats_estimate">估时准不准</string>
+    <string name="stats_deviation_even">记录过实际耗时的 %1$d 项里，实际和预估基本一致（平均差 %2$s）。</string>
+    <string name="stats_deviation_more">记录过实际耗时的 %1$d 项里，平均比预估多花 %2$s，估时偏乐观。</string>
+    <string name="stats_deviation_less">记录过实际耗时的 %1$d 项里，平均比预估少花 %2$s，估时偏保守。</string>
+    <string name="stats_no_actual">还没有记录实际耗时的任务。完成时点「记录实际耗时」，这里才有得比。</string>
+    <string name="stats_course">各课程完成情况</string>
+    <string name="stats_course_row">%1$s　%2$d/%3$d　%4$d%%</string>
+    <string name="stats_empty">还没有可统计的数据。先去建几条任务，或者载入示例数据看看统计长什么样。</string>
+    <string name="stats_load_demo">载入示例数据</string>
+    <string name="stats_demo_added">已载入示例数据</string>
 </resources>

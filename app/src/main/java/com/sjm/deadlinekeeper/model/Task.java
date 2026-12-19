@@ -17,14 +17,26 @@ public class Task {
     public String title = "";
     public long dueAt;
     public int estMinutes;
+    public int actualMinutes = -1;
     public String note = "";
     public int status = STATUS_TODO;
     public int priority = PRIORITY_MID;
+    public long doneAt;
     public long createdAt;
     public long updatedAt;
 
     public boolean isDone() {
         return status == STATUS_DONE;
+    }
+
+    /** 有没有记过实际耗时，复盘统计只算记过的。 */
+    public boolean hasActual() {
+        return actualMinutes > 0;
+    }
+
+    /** 估时偏差：正数表示实际比预估多花。 */
+    public int deviationMinutes() {
+        return hasActual() && estMinutes > 0 ? actualMinutes - estMinutes : 0;
     }
 
     public boolean isOverdue() {

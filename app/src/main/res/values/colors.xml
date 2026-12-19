@@ -15,4 +15,6 @@
     <color name="danger">#C0392B</color>
     <color name="success">#2E7D5B</color>
     <color name="header_sub">#B9C6DA</color>
+    <color name="warning">#B7791F</color>
+    <color name="warning_bg">#FDF5E6</color>
 </resources>

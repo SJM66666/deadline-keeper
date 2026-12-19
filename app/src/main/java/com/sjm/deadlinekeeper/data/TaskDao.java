@@ -23,8 +23,9 @@ public class TaskDao {
     public static final int FILTER_OVERDUE = 3;
 
     private static final String BASE_SELECT =
-            "SELECT t._id, t.course_id, t.title, t.due_at, t.est_minutes, t.note, t.status,"
-                    + " t.priority, t.created_at, t.updated_at, c.name AS course_name, c.color AS course_color"
+            "SELECT t._id, t.course_id, t.title, t.due_at, t.est_minutes, t.actual_minutes,"
+                    + " t.note, t.status, t.priority, t.done_at, t.created_at, t.updated_at,"
+                    + " c.name AS course_name, c.color AS course_color"
                     + " FROM tasks t LEFT JOIN courses c ON c._id = t.course_id ";
 
     private final DbHelper helper;
@@ -51,22 +52,31 @@ public class TaskDao {
         return list.isEmpty() ? null : list.get(0);
     }
 
-    /** 未完成的全部任务，排期引擎用。 */
     public List<Task> listPending() {
         return query(BASE_SELECT + " WHERE t.status = 0 ORDER BY t.due_at ASC", null);
     }
 
-    /** 某天 0 点到次日 0 点之间的任务（含已完成，今日清单里要显示已完成项）。 */
     public List<Task> listBetween(long startInclusive, long endExclusive) {
         return query(BASE_SELECT + " WHERE t.due_at >= ? AND t.due_at < ? ORDER BY t.due_at ASC",
                 new String[]{String.valueOf(startInclusive), String.valueOf(endExclusive)});
     }
 
-    /**
-     * 关键词检索：多个关键词之间是"与"关系，每个关键词在标题、备注、课程名里做模糊匹配。
-     * strict=false 时改成"或"关系，用于第一遍没结果时放宽。
-     */
+    /** 关键词检索（单个词），保留给不需要联想的场景。 */
     public List<Task> search(List<String> tokens, int filter, boolean strict) {
+        List<List<String>> groups = new ArrayList<>();
+        for (String t : tokens) {
+            List<String> one = new ArrayList<>();
+            one.add(t);
+            groups.add(one);
+        }
+        return searchGroups(groups, filter, strict);
+    }
+
+    /**
+     * 按"同义词组"检索：每个组内部取 OR（高数 / 高等数学 算同一组），组之间取 AND。
+     * strict=false 时组之间也改成 OR，用于第一遍没结果时放宽。
+     */
+    public List<Task> searchGroups(List<List<String>> groups, int filter, boolean strict) {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append(" WHERE 1 = 1 ");
         List<String> args = new ArrayList<>();
 
@@ -79,17 +89,29 @@ public class TaskDao {
             args.add(String.valueOf(System.currentTimeMillis()));
         }
 
-        if (!tokens.isEmpty()) {
+        if (!groups.isEmpty()) {
             sql.append(" AND ( ");
-            for (int i = 0; i < tokens.size(); i++) {
-                if (i > 0) {
+            boolean firstGroup = true;
+            for (List<String> group : groups) {
+                if (group.isEmpty()) {
+                    continue;
+                }
+                if (!firstGroup) {
                     sql.append(strict ? " AND " : " OR ");
                 }
-                sql.append("(t.title LIKE ? OR IFNULL(t.note,'') LIKE ? OR IFNULL(c.name,'') LIKE ?)");
-                String like = "%" + tokens.get(i).toLowerCase(Locale.CHINA) + "%";
-                for (int k = 0; k < 3; k++) {
-                    args.add(like);
+                firstGroup = false;
+                sql.append("( ");
+                for (int i = 0; i < group.size(); i++) {
+                    if (i > 0) {
+                        sql.append(" OR ");
+                    }
+                    sql.append("(t.title LIKE ? OR IFNULL(t.note,'') LIKE ? OR IFNULL(c.name,'') LIKE ?)");
+                    String like = "%" + group.get(i).toLowerCase(Locale.CHINA) + "%";
+                    for (int k = 0; k < 3; k++) {
+                        args.add(like);
+                    }
                 }
+                sql.append(" ) ");
             }
             sql.append(" ) ");
         }
@@ -104,9 +126,11 @@ public class TaskDao {
         cv.put("title", task.title);
         cv.put("due_at", task.dueAt);
         cv.put("est_minutes", task.estMinutes);
+        cv.put("actual_minutes", task.actualMinutes);
         cv.put("note", task.note);
         cv.put("status", task.status);
         cv.put("priority", task.priority);
+        cv.put("done_at", task.doneAt);
         cv.put("created_at", now);
         cv.put("updated_at", now);
         return helper.getWritableDatabase().insert("tasks", null, cv);
@@ -118,6 +142,7 @@ public class TaskDao {
         cv.put("title", task.title);
         cv.put("due_at", task.dueAt);
         cv.put("est_minutes", task.estMinutes);
+        cv.put("actual_minutes", task.actualMinutes);
         cv.put("note", task.note);
         cv.put("status", task.status);
         cv.put("priority", task.priority);
@@ -126,9 +151,19 @@ public class TaskDao {
                 .update("tasks", cv, "_id = ?", new String[]{String.valueOf(task.id)});
     }
 
+    /** 切完成状态时顺手记下完成时间，复盘统计要用。 */
     public int setStatus(long id, int status) {
         ContentValues cv = new ContentValues();
         cv.put("status", status);
+        cv.put("done_at", status == Task.STATUS_DONE ? System.currentTimeMillis() : 0);
+        cv.put("updated_at", System.currentTimeMillis());
+        return helper.getWritableDatabase()
+                .update("tasks", cv, "_id = ?", new String[]{String.valueOf(id)});
+    }
+
+    public int setActualMinutes(long id, int minutes) {
+        ContentValues cv = new ContentValues();
+        cv.put("actual_minutes", minutes);
         cv.put("updated_at", System.currentTimeMillis());
         return helper.getWritableDatabase()
                 .update("tasks", cv, "_id = ?", new String[]{String.valueOf(id)});
@@ -137,13 +172,28 @@ public class TaskDao {
     public int delete(long id) {
         helper.getWritableDatabase()
                 .delete("reminders", "task_id = ?", new String[]{String.valueOf(id)});
+        helper.getWritableDatabase()
+                .delete("subtasks", "task_id = ?", new String[]{String.valueOf(id)});
         return helper.getWritableDatabase()
                 .delete("tasks", "_id = ?", new String[]{String.valueOf(id)});
     }
 
     public int deleteAll() {
         helper.getWritableDatabase().delete("reminders", null, null);
+        helper.getWritableDatabase().delete("subtasks", null, null);
         return helper.getWritableDatabase().delete("tasks", null, null);
+    }
+
+    /** 全部课程名，AI 抽取时用来做课程匹配。 */
+    public List<String> courseNames() {
+        List<String> names = new ArrayList<>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT name FROM courses ORDER BY _id ASC", null)) {
+            while (c.moveToNext()) {
+                names.add(c.getString(0));
+            }
+        }
+        return names;
     }
 
     private List<Task> query(String sql, String[] args) {
@@ -165,10 +215,12 @@ public class TaskDao {
         t.title = c.getString(c.getColumnIndexOrThrow("title"));
         t.dueAt = c.getLong(c.getColumnIndexOrThrow("due_at"));
         t.estMinutes = c.getInt(c.getColumnIndexOrThrow("est_minutes"));
+        t.actualMinutes = c.getInt(c.getColumnIndexOrThrow("actual_minutes"));
         t.note = c.getString(c.getColumnIndexOrThrow("note")) == null
                 ? "" : c.getString(c.getColumnIndexOrThrow("note"));
         t.status = c.getInt(c.getColumnIndexOrThrow("status"));
         t.priority = c.getInt(c.getColumnIndexOrThrow("priority"));
+        t.doneAt = c.getLong(c.getColumnIndexOrThrow("done_at"));
         t.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
         t.updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at"));
         t.courseName = c.getString(c.getColumnIndexOrThrow("course_name")) == null
